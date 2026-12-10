@@ -13,4 +13,6 @@ const supabaseAnonKey =
   import.meta.env.STOK_TAKIP_SUPABASE_ANON_KEY ||
   ''
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+export const supabase = supabaseUrl && supabaseAnonKey
+  ? createClient(supabaseUrl, supabaseAnonKey)
+  : null
