@@ -27,13 +27,25 @@ export default function App() {
     if (data) setProducts(data)
   }
 
-  const note = (t: string) => { setMessage(t); setTimeout(() => setMessage(''), 3000) }
+  const note = (t: string) => { setMessage(t); setTimeout(() => setMessage(''), 4000) }
 
   const handleAuth = async () => {
-    const fn = authMode === 'login' ? supabase.auth.signInWithPassword : supabase.auth.signUp
-    const { error } = await fn({ email, password })
-    if (error) note(error.message)
-    else note(authMode === 'login' ? 'Giriş başarılı' : 'Kayıt başarılı')
+    if (!email || !password) return note('E-posta ve şifre gerekli')
+    note('İşleniyor...')
+    try {
+      const fn = authMode === 'login' ? supabase.auth.signInWithPassword : supabase.auth.signUp
+      const { data, error } = await fn({ email, password })
+      if (error) {
+        note(error.message)
+        console.error(error)
+      } else {
+        note(authMode === 'login' ? 'Giriş başarılı' : 'Kayıt başarılı')
+        if (data.user) setUser(data.user)
+      }
+    } catch (e: any) {
+      note(e.message || 'Bir hata oluştu')
+      console.error(e)
+    }
   }
 
   const logout = async () => { await supabase.auth.signOut(); setUser(null); setProducts([]) }
