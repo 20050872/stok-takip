@@ -122,6 +122,7 @@ export function parseItems(pages) {
       if (!name && description) name = description.replace(/\b\d{1,4}\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/ig, '').trim() || description
       if (!name && !sku) continue
       const termMatch = combined.match(/\b(\d{1,4})\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/i)
+      if (name) name = name.replace(/\b\d{1,4}\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/ig, '').trim() || name
       const qty = Math.max(0, Math.round(num(r.qty.join(' '))))
       const cost = num(r.cost.join(' '))
       all.push({ name: name || sku, sku, description, term_days: termMatch ? Number(termMatch[1]) : null, qty, cost, line_total: qty * cost })
