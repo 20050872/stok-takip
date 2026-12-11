@@ -152,7 +152,7 @@ function StockApp() {
         .select('id', { count: 'exact', head: true })
       if (countError) throw countError
       setCatalogCount(count || 0)
-      localStorage.setItem('vyt-arcelik-catalog-sync-at', String(Date.now()))
+      localStorage.setItem('vyt-arcelik-catalog-sync-v2-at', String(Date.now()))
       note('Katalog güncellendi: ' + categories.length + ' kategori tarandı; ' + processed + ' ürün işlendi, ' + priced + ' üründe fiyat bulundu. Toplam katalog: ' + (count || 0))
     } catch (error: any) {
       console.error('Arçelik kataloğu güncellenemedi:', error)
@@ -161,7 +161,7 @@ function StockApp() {
   }
   useEffect(() => {
     if (!dataLoaded) return
-    const lastSync = Number(localStorage.getItem('vyt-arcelik-catalog-sync-at') || 0)
+    const lastSync = Number(localStorage.getItem('vyt-arcelik-catalog-sync-v2-at') || 0)
     const week = 7 * 24 * 60 * 60 * 1000
     if (!lastSync || Date.now() - lastSync > week) void syncArcelikCatalog()
   }, [dataLoaded])
