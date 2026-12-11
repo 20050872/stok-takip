@@ -4,7 +4,8 @@ import * as XLSX from 'xlsx'
 import IrsaliyeReview from './IrsaliyeReview.jsx'
 // @ts-ignore - JavaScript modülü
 import { readPdfIrsaliye } from './lib/pdfIrsaliye.js'
-import Auth from './Auth'\nimport VadeTakip from './VadeTakip'
+import Auth from './Auth'
+import VadeTakip from './VadeTakip'
 import { supabase } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
 
@@ -25,7 +26,8 @@ function StockApp() {
   const [categoryFilter, setCategoryFilter] = useState('')
   const [criticalOnly, setCriticalOnly] = useState(false)
   const [message, setMessage] = useState('')
-  const [form, setForm] = useState({ name: '', sku: '', category: '', wh: 'Ana depo', stock: 0, cost: 0, price: 0, min: 5, description: '', termDays: '' })\n  const [vadeRefresh, setVadeRefresh] = useState(0)
+  const [form, setForm] = useState({ name: '', sku: '', category: '', wh: 'Ana depo', stock: 0, cost: 0, price: 0, min: 5, description: '', termDays: '' })
+  const [vadeRefresh, setVadeRefresh] = useState(0)
   const [irs, setIrs] = useState<any>(null)
   const [movements, setMovements] = useState<Movement[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
