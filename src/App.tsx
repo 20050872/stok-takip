@@ -13,17 +13,47 @@ const SETTINGS_KEY = 'vyt-settings'
 const MOVEMENTS_KEY = 'vyt-stock-movements'
 const inputClass = 'min-w-0 w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-indigo-500'
 const buttonClass = 'rounded-md border border-slate-700 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800'
-
+function readLocal<T>(key: string, fallback: T): T {
+  try {
+    const saved = localStorage.getItem(key)
+    return saved ? JSON.parse(saved) as T : fallback
+  } catch {
+    return fallback
+  }
+}
 export default function App() {
-  const [products, setProducts] = useState<Product[]>([])
-  const [settings, setSettings] = useState<Settings>({ company: 'arçelik', defaultWarehouse: 'Ana depo', warehouses: ['Ana depo'] })
+  const [products, setProducts] = useState<Product[]>(() => readLocal(KEY, []))
+
+  const [settings, setSettings] = useState<Settings>(() =>
+    readLocal(SETTINGS_KEY, {
+      company: 'arçelik',
+      defaultWarehouse: 'Ana depo',
+      warehouses: ['Ana depo']
+    })
+  )
+
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [criticalOnly, setCriticalOnly] = useState(false)
   const [message, setMessage] = useState('')
-  const [form, setForm] = useState({ name: '', sku: '', category: '', wh: 'Ana depo', stock: 0, cost: 0, price: 0, min: 5 })
+
+  const [form, setForm] = useState({
+    name: '',
+    sku: '',
+    category: '',
+    wh: 'Ana depo',
+    stock: 0,
+    cost: 0,
+    price: 0,
+    min: 5
+  })
+
   const [irs, setIrs] = useState<any>(null)
-  const [movements, setMovements] = useState<Movement[]>([])
+
+  const [movements, setMovements] = useState<Movement[]>(() =>
+    readLocal(MOVEMENTS_KEY, [])
+  )
+
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
