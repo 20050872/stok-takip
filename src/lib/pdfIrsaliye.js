@@ -218,3 +218,32 @@ export async function readPdfIrsaliye(file, onProgress = () => {}) {
     await ocrWorker.terminate()
   }
 }
+
+export async function readXmlIrsaliye(file) {
+  const raw = await file.text()
+  const doc = new DOMParser().parseFromString(raw, 'application/xml')
+  if (doc.querySelector('parsererror')) throw new Error('XML dosyası geçerli bir e-Fatura / e-İrsaliye belgesi değil.')
+  const nodes = Array.from(doc.getElementsByTagName('*'))
+  const byLocal = (root, name) => Array.from(root.getElementsByTagName('*')).find((n) => n.localName === name)?.textContent?.trim() || ''
+  const lineNodes = nodes.filter((n) => n.localName === 'InvoiceLine' || n.localName === 'DespatchLine')
+  const items = lineNodes.map((line) => {
+    const item = Array.from(line.getElementsByTagName('*')).find((n) => n.localName === 'Item') || line
+    const name = byLocal(item, 'Name') || byLocal(item, 'Description')
+    const description = byLocal(item, 'Description') || byLocal(line, 'Note')
+    const sku = byLocal(item, 'ID') || byLocal(line, 'ID')
+    const qtyText = byLocal(line, 'InvoicedQuantity') || byLocal(line, 'DeliveredQuantity') || byLocal(line, 'Quantity')
+    const costText = byLocal(line, 'PriceAmount')
+    const totalText = byLocal(line, 'LineExtensionAmount')
+    const qty = Math.max(0, Math.round(num(qtyText)))
+    const cost = num(costText)
+    const context = [description, byLocal(line, 'Note'), byLocal(line, 'PaymentTerms')].join(' ')
+    const term = context.match(/\b(\d{1,4})\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/i)
+    return { name: name || sku, sku, description: context.trim(), qty, cost, line_total: num(totalText) || qty * cost, term_days: term ? Number(term[1]) : null }
+  }).filter((it) => it.name && it.qty > 0)
+  const supplierNode = nodes.find((n) => n.localName === 'AccountingSupplierParty' || n.localName === 'DespatchSupplierParty')
+  const supplier = supplierNode ? (byLocal(supplierNode, 'RegistrationName') || byLocal(supplierNode, 'Name')) : ''
+  const noteNo = byLocal(doc, 'ID')
+  const date = byLocal(doc, 'IssueDate')
+  if (!items.length) throw new Error('XML içinde ürün satırı bulunamadı.')
+  return { meta: { noteNo, date, supplier }, items, raw, xmlUsed: true }
+}
