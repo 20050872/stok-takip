@@ -1,5 +1,9 @@
 import { useEffect, useState, useRef } from 'react'
 import * as XLSX from 'xlsx'
+// @ts-ignore - JavaScript modülü mevcut
+import IrsaliyeReview from './IrsaliyeReview.jsx'
+// @ts-ignore - JavaScript modülü mevcut
+import { readPdfIrsaliye } from './lib/pdfIrsaliye.js'
 
 type Product = { id: string; name: string; sku: string; wh: string; category: string; stock: number; cost: number; price: number; min: number; sold: number; rev: number }
 type Settings = { company: string; defaultWarehouse: string; warehouses: string[] }
@@ -16,6 +20,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false)
   const [form, setForm] = useState({ name: '', sku: '', category: '', stock: 0, cost: 0, price: 0, min: 5 })
   const [newWh, setNewWh] = useState('')
+  const [irs, setIrs] = useState<any>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const backupRef = useRef<HTMLInputElement>(null)
 
@@ -41,25 +46,20 @@ export default function App() {
     const file = e.target.files?.[0]; if (!file) return
     e.target.value = ''
     if (file.name.toLowerCase().endsWith('.pdf')) {
-      note('PDF okunuyor')
+      note('PDF irsaliye okunuyor...')
       try {
-        const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js')
-        // @ts-ignore
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-        const buf = await file.arrayBuffer()
-        // @ts-ignore
-        const pdf = await pdfjsLib.getDocument({ data: buf }).promise
-        let text = ''
-        for (let i = 1; i <= Math.min(pdf.numPages, 3); i++) {
-          const page = await pdf.getPage(i)
-          const content = await page.getTextContent()
-          text += content.items.map((it: any) => it.str).join(' ') + '\n'
+        const result = await readPdfIrsaliye(file)
+        if (!result.items?.length) {
+          note('PDF okundu ancak ürün satırı bulunamadı. Taranmış PDF ise OCR gerekir.')
+          setIrs({ ...result, fileName: file.name })
+          return
         }
-        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 4)
-        const newProducts = lines.slice(0, 20).map((line, i) => ({ id: Date.now().toString() + i, name: line.substring(0, 50), sku: '', wh: settings.defaultWarehouse, category: '', stock: 1, cost: 0, price: 0, min: 5, sold: 0, rev: 0 }))
-        setProducts(prev => [...prev, ...newProducts])
-        note(newProducts.length + ' satir PDF eklendi')
-      } catch { note('PDF okunamadi') }
+        setIrs({ ...result, fileName: file.name })
+        note(`${result.items.length} ürün satırı kontrol için hazır`)
+      } catch (error) {
+        console.error('PDF irsaliye okuma hatası:', error)
+        note(error instanceof Error ? error.message : 'PDF okunamadı')
+      }
       return
     }
     const reader = new FileReader()
@@ -100,6 +100,48 @@ export default function App() {
     e.target.value = ''
   }
 
+  const applyIrsaliye = () => {
+    if (!irs?.items?.length) return note('Stoğa aktarılacak ürün satırı yok')
+    const validItems = irs.items.filter((it: any) => it.name?.trim() && Number(it.qty) > 0)
+    if (!validItems.length) return note('Ürün adı ve sıfırdan büyük adet girilmelidir')
+    setProducts(prev => {
+      const next = [...prev]
+      for (const item of validItems) {
+        const sku = String(item.sku || '').trim().toLocaleLowerCase('tr-TR')
+        const name = String(item.name || '').trim().toLocaleLowerCase('tr-TR')
+        const index = next.findIndex(p =>
+          (sku && p.sku && p.sku.trim().toLocaleLowerCase('tr-TR') === sku) ||
+          (!sku && name && p.name.trim().toLocaleLowerCase('tr-TR') === name)
+        )
+        if (index >= 0) {
+          const current = next[index]
+          next[index] = {
+            ...current,
+            stock: Number(current.stock || 0) + Number(item.qty),
+            cost: Number(item.cost) > 0 ? Number(item.cost) : current.cost
+          }
+        } else {
+          next.push({
+            id: `${Date.now()}-${next.length}-${Math.random().toString(36).slice(2, 7)}`,
+            name: String(item.name).trim(),
+            sku: String(item.sku || '').trim(),
+            wh: settings.defaultWarehouse || 'Ana depo',
+            category: '',
+            stock: Number(item.qty),
+            cost: Number(item.cost) || 0,
+            price: 0,
+            min: 5,
+            sold: 0,
+            rev: 0
+          })
+        }
+      }
+      return next
+    })
+    setIrs(null)
+    note(`${validItems.length} irsaliye satırı stoğa işlendi`)
+  }
+
   const addWarehouse = () => {
     if (!newWh.trim()) return
     setSettings(s => ({ ...s, warehouses: [...s.warehouses, newWh.trim()] }))
@@ -122,6 +164,7 @@ export default function App() {
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.pdf" className="hidden" onChange={importFile} />
         <input ref={backupRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={uploadBackup} />
       </div>
+      {irs && <IrsaliyeReview irs={irs} setIrs={setIrs} rows={products} onApply={applyIrsaliye} />}
       <div className="bg-white border p-4 rounded mb-4">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
           <Field label="Urun Adi"><input value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="border p-2 rounded w-full" /></Field>
