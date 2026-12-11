@@ -273,6 +273,10 @@ function StockApp() {
             <Field label="Satış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: Number(e.target.value) })} /></Field>
             <Field label="Kritik stok"><input className={inputClass} type="number" min="0" value={form.min} onChange={e => setForm({ ...form, min: Number(e.target.value) })} /></Field>
           </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Field label="Fatura / ürün açıklaması"><input className={inputClass} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Örn. 120 gün vadeli ürün" /></Field>
+            <Field label="Vade süresi"><select className={inputClass} value={form.termDays} onChange={e => setForm({ ...form, termDays: e.target.value })}><option value="">Vade yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></Field>
+          </div>
           <div className="mt-2 flex flex-wrap gap-2">
             <button onClick={addProduct} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Ürün ekle</button>
             <button onClick={() => fileRef.current?.click()} className={buttonClass}>İrsaliye yükle (XML / PDF)</button>
@@ -342,6 +346,7 @@ function StockApp() {
             {movements.length === 0 ? <p className="p-4 text-sm text-slate-500">Henüz stok hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-800">{movements.slice(0, 8).map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><div><span className="text-slate-200">{m.name}</span><span className="ml-2 text-slate-500">{m.type}</span></div><div className="text-slate-400">{m.qty} adet · {m.date}</div></div>)}</div>}
           </div>
         </section>
+        <VadeTakip refreshKey={vadeRefresh} />
       </div>
     </main>
   )
