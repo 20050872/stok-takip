@@ -312,39 +312,50 @@ function StockApp() {
           <div className="flex items-center gap-3"><span role="status" className="text-xs text-emerald-400">{message}</span><button className={buttonClass} onClick={() => { void supabase.auth.signOut() }}>Çıkış</button></div>
         </header>
 
-        <section className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
-          <Stat label="Ürün çeşidi" value={products.length} />
-          <Stat label="Toplam stok" value={summary.stock} />
-          <Stat label="Stok değeri (alış)" value={money(summary.value)} />
-          <Stat label="Satılan adet" value={summary.sold} />
-          <Stat label="Toplam satış" value={money(summary.revenue)} />
-          <Stat label="Kâr" value={money(summary.profit)} />
-          <Stat label="Kritik stok" value={summary.critical} />
-        </section>
+        <details className="mb-3 rounded-lg border border-slate-800 bg-[#111319]">
+          <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Stok özeti · {products.length} ürün · {summary.stock} adet toplam stok</summary>
+          <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-7">
+            <Stat label="Ürün çeşidi" value={products.length} />
+            <Stat label="Toplam stok" value={summary.stock} />
+            <Stat label="Stok değeri (alış)" value={money(summary.value)} />
+            <Stat label="Satılan adet" value={summary.sold} />
+            <Stat label="Toplam satış" value={money(summary.revenue)} />
+            <Stat label="Kâr" value={money(summary.profit)} />
+            <Stat label="Kritik stok" value={summary.critical} />
+          </div>
+        </details>
 
         <section className="mb-4 rounded-lg border border-slate-700 bg-[#111319] p-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-            <Field label="Ürün adı"><input className={inputClass} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ürün adı" /></Field>
-            <Field label="Stok kodu"><input className={inputClass} value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} onBlur={e => { void lookupCatalogCode(e.target.value) }} placeholder="Stok kodu" /></Field>
-            <Field label="Kategori"><input className={inputClass} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Kategori" /></Field>
-            <Field label="Depo / raf"><select className={inputClass} value={form.wh} onChange={e => setForm({ ...form, wh: e.target.value })}>{Array.from(new Set([...(settings.warehouses || []), form.wh])).map(w => <option key={w} value={w}>{w}</option>)}</select></Field>
-            <Field label="Stok"><input className={inputClass} type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: Number(e.target.value) })} /></Field>
-            <Field label="Alış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.cost} onChange={e => setForm({ ...form, cost: Number(e.target.value) })} /></Field>
-            <Field label="Satış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: Number(e.target.value) })} /></Field>
-            <Field label="Kritik stok"><input className={inputClass} type="number" min="0" value={form.min} onChange={e => setForm({ ...form, min: Number(e.target.value) })} /></Field>
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Field label="Fatura / ürün açıklaması"><input className={inputClass} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Örn. 120 gün vadeli ürün" /></Field>
-            <Field label="Vade süresi"><select className={inputClass} value={form.termDays} onChange={e => setForm({ ...form, termDays: e.target.value })}><option value="">Vade yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></Field>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button onClick={addProduct} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Ürün ekle</button>
-            <button onClick={() => fileRef.current?.click()} className={buttonClass}>İrsaliye yükle (PDF / Excel)</button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => fileRef.current?.click()} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Fatura / irsaliye yükle</button>
             <button onClick={syncArcelikCatalog} disabled={catalogSyncing} className={buttonClass}>{catalogSyncing ? 'Katalog taranıyor…' : 'Arçelik kataloğunu güncelle'}</button>
             <button onClick={exportExcel} className={buttonClass}>Excel dışa aktar</button>
+            <span className="ml-auto text-xs text-slate-500">Arçelik ürün kataloğu: {catalogCount.toLocaleString('tr-TR')} model</span>
             <input ref={fileRef} type="file" accept=".pdf,.xlsx,.xls,.csv" className="hidden" onChange={importFile} />
           </div>
-        </section>
+          <details className="mt-3 border-t border-slate-800 pt-3">
+            <summary className="cursor-pointer text-sm font-medium text-slate-300">Manuel ürün girişi / ürün kartı oluştur</summary>
+            <div className="pt-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+                <Field label="Ürün adı"><input className={inputClass} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ürün adı" /></Field>
+                <Field label="Stok kodu"><input className={inputClass} value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} onBlur={e => { void lookupCatalogCode(e.target.value) }} placeholder="Stok kodu" /></Field>
+                <Field label="Kategori"><input className={inputClass} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Kategori" /></Field>
+                <Field label="Depo / raf"><select className={inputClass} value={form.wh} onChange={e => setForm({ ...form, wh: e.target.value })}>{Array.from(new Set([...(settings.warehouses || []), form.wh])).map(w => <option key={w} value={w}>{w}</option>)}</select></Field>
+                <Field label="Stok"><input className={inputClass} type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: Number(e.target.value) })} /></Field>
+                <Field label="Alış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.cost} onChange={e => setForm({ ...form, cost: Number(e.target.value) })} /></Field>
+                <Field label="Satış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: Number(e.target.value) })} /></Field>
+                <Field label="Kritik stok"><input className={inputClass} type="number" min="0" value={form.min} onChange={e => setForm({ ...form, min: Number(e.target.value) })} /></Field>
+              </div>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Field label="Fatura / ürün açıklaması"><input className={inputClass} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Örn. 120 gün vadeli ürün" /></Field>
+                <Field label="Vade süresi"><select className={inputClass} value={form.termDays} onChange={e => setForm({ ...form, termDays: e.target.value })}><option value="">Vade yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></Field>
+              </div>
+              <div className="mt-3 flex justify-end">
+                <button onClick={addProduct} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Ürünü kaydet</button>
+              </div>
+            </div>
+          </details>
+        </section>>
 
         {irs && <div className="mb-4 rounded-lg border border-indigo-500/60 bg-[#111319] p-3"><IrsaliyeReview irs={irs} setIrs={setIrs} rows={products} onApply={applyIrsaliye} /></div>}
 
@@ -401,13 +412,16 @@ function StockApp() {
           </div>
         </section>
 
-        <section className="mt-6">
-          <h2 className="mb-2 text-sm font-medium text-slate-200">Son stok hareketleri</h2>
-          <div className="overflow-hidden rounded-lg border border-slate-700 bg-[#111319]">
+        <details className="mt-4 rounded-lg border border-slate-700 bg-[#111319]">
+          <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Son stok hareketleri · {movements.length} kayıt</summary>
+          <div className="overflow-hidden border-t border-slate-800">
             {movements.length === 0 ? <p className="p-4 text-sm text-slate-500">Henüz stok hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-800">{movements.slice(0, 8).map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><div><span className="text-slate-200">{m.name}</span><span className="ml-2 text-slate-500">{m.type}</span></div><div className="text-slate-400">{m.qty} adet · {m.date}</div></div>)}</div>}
           </div>
-        </section>
-        <VadeTakip refreshKey={vadeRefresh} />
+        </details>
+        <details className="mt-3 rounded-lg border border-slate-700 bg-[#111319]">
+          <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Vadeli ürün ve ödeme takibi</summary>
+          <div className="p-3"><VadeTakip refreshKey={vadeRefresh} /></div>
+        </details>
       </div>
     </main>
   )
