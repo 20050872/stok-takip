@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 150" role="img" aria-labelledby="title desc">
+  <title id="title">Vektör Stock</title><desc id="desc">Vektör Yazılım ve Tasarım için premium stok takip sistemi logosu</desc>
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".22" stop-color="#aebdce"/><stop offset=".48" stop-color="#f8fbff"/><stop offset=".72" stop-color="#667b98"/><stop offset="1" stop-color="#dce7f4"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be4ff"/><stop offset=".35" stop-color="#168bff"/><stop offset=".72" stop-color="#0754d8"/><stop offset="1" stop-color="#51caff"/></linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".52" stop-color="#b9c7d8"/><stop offset="1" stop-color="#71839a"/></linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g transform="translate(8 9)">
+    <path d="M8 16 42 16 91 105 139 16 174 16 105 133 77 133Z" fill="url(#metal)" stroke="#dcecff" stroke-opacity=".7" stroke-width="1.4"/>
+    <path d="M69 16 96 16 126 71 157 16 181 16 126 116Z" fill="url(#blue)" filter="url(#glow)"/>
+    <path d="M3 30 67 119" fill="none" stroke="#67d9ff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+    <path d="M91 136 183 136" stroke="url(#blue)" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <path d="M205 18V132" stroke="#38516d" stroke-width="2"/>
+  <text x="230" y="75" fill="url(#word)" font-family="Arial, Helvetica, sans-serif" font-size="53" font-weight="800" letter-spacing="1.2">VEKTÖR</text>
+  <text x="233" y="121" fill="url(#blue)" font-family="Arial, Helvetica, sans-serif" font-size="38" font-weight="800" letter-spacing="11">STOCK</text>
+  <text x="493" y="118" fill="#8398b3" font-family="Arial, Helvetica, sans-serif" font-size="13" letter-spacing="1.5">BY VEKTÖR</text>
+</svg>
