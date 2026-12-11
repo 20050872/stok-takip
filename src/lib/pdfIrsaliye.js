@@ -186,7 +186,10 @@ export async function readPdfIrsaliye(file, onProgress = () => {}) {
     textCount += items.reduce((n, i) => n + i.str.trim().length, 0)
     pages.push(items)
   }
-  if (textCount >= 60) {\n    const parsed = parseItems(pages)\n    if (parsed.items.length) return parsed\n  }
+  if (textCount >= 60) {
+    const parsed = parseItems(pages)
+    if (parsed.items.length) return parsed
+  }
   onProgress('PDF taranmış görüntü olarak algılandı. OCR başlatılıyor…')
   const ocrWorker = await createWorker('tur+eng', 1, {
     logger: (m) => { if (m.status === 'recognizing text') onProgress('OCR okunuyor: %' + Math.round((m.progress || 0) * 100)) },
