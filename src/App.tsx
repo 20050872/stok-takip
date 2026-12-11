@@ -4,6 +4,9 @@ import * as XLSX from 'xlsx'
 import IrsaliyeReview from './IrsaliyeReview.jsx'
 // @ts-ignore - JavaScript modülü
 import { readPdfIrsaliye } from './lib/pdfIrsaliye.js'
+import Auth from './Auth'
+import { supabase } from './lib/supabase'
+import type { Session } from '@supabase/supabase-js'
 
 type Product = { id: string; name: string; sku: string; wh: string; category: string; stock: number; cost: number; price: number; min: number; sold: number; rev: number }
 type Settings = { company: string; defaultWarehouse: string; warehouses: string[] }
@@ -14,7 +17,8 @@ const MOVEMENTS_KEY = 'vyt-stock-movements'
 const inputClass = 'min-w-0 w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-indigo-500'
 const buttonClass = 'rounded-md border border-slate-700 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800'
 
-export default function App() {
+function StockApp() {
+  const [dataLoaded, setDataLoaded] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
   const [settings, setSettings] = useState<Settings>({ company: 'arçelik', defaultWarehouse: 'Ana depo', warehouses: ['Ana depo'] })
   const [search, setSearch] = useState('')
@@ -35,10 +39,11 @@ export default function App() {
       const mv = localStorage.getItem(MOVEMENTS_KEY)
       if (mv) setMovements(JSON.parse(mv))
     } catch (error) { console.error('Kayıtlı stok verisi okunamadı:', error) }
+    finally { setDataLoaded(true) }
   }, [])
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(products)) }, [products])
-  useEffect(() => { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) }, [settings])
-  useEffect(() => { localStorage.setItem(MOVEMENTS_KEY, JSON.stringify(movements)) }, [movements])
+  useEffect(() => { if (dataLoaded) localStorage.setItem(KEY, JSON.stringify(products)) }, [products, dataLoaded])
+  useEffect(() => { if (dataLoaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) }, [settings, dataLoaded])
+  useEffect(() => { if (dataLoaded) localStorage.setItem(MOVEMENTS_KEY, JSON.stringify(movements)) }, [movements, dataLoaded])
 
   const note = (value: string) => { setMessage(value); window.setTimeout(() => setMessage(''), 3000) }
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))), [products])
@@ -238,4 +243,71 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block min-w-0"><span className="mb-1 block text-xs text-slate-500">{label}</span>{children}</label>
+}
+
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [workspaceReady, setWorkspaceReady] = useState(false)
+  const [workspaceError, setWorkspaceError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive) return
+      if (error) setWorkspaceError(error.message)
+      setSession(data.session)
+      setAuthReady(true)
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setWorkspaceError('')
+    })
+    return () => { alive = false; listener.subscription.unsubscribe() }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    async function checkWorkspace() {
+      if (!session?.user) { setWorkspaceReady(false); return }
+      setWorkspaceReady(false)
+      setWorkspaceError('')
+      const { data: membership, error } = await supabase
+        .from('memberships')
+        .select('org_id')
+        .eq('user_id', session.user.id)
+        .limit(1)
+        .maybeSingle()
+      if (cancelled) return
+      if (error) { setWorkspaceError('İşletme üyeliği kontrol edilemedi: ' + error.message); return }
+      if (membership) { setWorkspaceReady(true); return }
+      const pendingName = localStorage.getItem('vyt-pending-organization')
+      if (pendingName) {
+        const { error: createError } = await supabase.rpc('create_organization_for_current_user', { p_name: pendingName })
+        if (cancelled) return
+        if (createError) { setWorkspaceError('İşletme oluşturulamadı: ' + createError.message); return }
+        localStorage.removeItem('vyt-pending-organization')
+        setWorkspaceReady(true)
+        return
+      }
+      setWorkspaceError('Bu hesap için işletme üyeliği bulunamadı. İşletme yöneticinizden davet isteyin veya yeni bir hesap oluşturun.')
+    }
+    checkWorkspace()
+    return () => { cancelled = true }
+  }, [session?.user.id])
+
+  if (!authReady) return <main className="flex min-h-screen items-center justify-center bg-[#0f1117] text-sm text-slate-400">Oturum kontrol ediliyor…</main>
+  if (!session) return <Auth />
+  if (workspaceError) return (
+    <main className="flex min-h-screen items-center justify-center bg-[#0f1117] px-4 text-slate-100">
+      <section className="w-full max-w-md rounded-xl border border-slate-700 bg-[#111319] p-6">
+        <h1 className="text-xl font-semibold">İşletme bağlantısı</h1>
+        <p className="mt-3 text-sm text-rose-300">{workspaceError}</p>
+        <button className="mt-5 rounded-md border border-slate-700 px-4 py-2 text-sm" onClick={() => supabase.auth.signOut()}>Çıkış yap</button>
+      </section>
+    </main>
+  )
+  if (!workspaceReady) return <main className="flex min-h-screen items-center justify-center bg-[#0f1117] text-sm text-slate-400">İşletme bilgileri yükleniyor…</main>
+  return <StockApp />
 }
