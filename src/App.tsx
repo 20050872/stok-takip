@@ -109,6 +109,7 @@ export default function App() {
     if (!irs?.items?.length) return note('Stoğa aktarılacak ürün satırı yok.')
     const valid = irs.items.filter((it: any) => it.name?.trim() && Number(it.qty) > 0)
     if (!valid.length) return note('Ürün adı ve sıfırdan büyük adet girilmelidir.')
+    valid.forEach((item: any) => addMovement(String(item.name).trim(), 'İrsaliye girişi', Number(item.qty)))
     setProducts(prev => {
       const next = [...prev]
       for (const item of valid) {
@@ -121,7 +122,6 @@ export default function App() {
         } else {
           next.push({ id: Date.now().toString() + Math.random(), name: String(item.name).trim(), sku: String(item.sku || '').trim(), wh: settings.defaultWarehouse || 'Ana depo', category: '', stock: Number(item.qty), cost: Number(item.cost) || 0, price: 0, min: 5, sold: 0, rev: 0 })
         }
-        addMovement(String(item.name).trim(), 'İrsaliye girişi', Number(item.qty))
       }
       return next
     })
