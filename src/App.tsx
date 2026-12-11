@@ -56,16 +56,6 @@ export default function App() {
 
   const fileRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(KEY)
-      if (saved) setProducts(JSON.parse(saved))
-      const st = localStorage.getItem(SETTINGS_KEY)
-      if (st) setSettings(JSON.parse(st))
-      const mv = localStorage.getItem(MOVEMENTS_KEY)
-      if (mv) setMovements(JSON.parse(mv))
-    } catch (error) { console.error('Kayıtlı stok verisi okunamadı:', error) }
-  }, [])
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(products)) }, [products])
   useEffect(() => { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) }, [settings])
   useEffect(() => { localStorage.setItem(MOVEMENTS_KEY, JSON.stringify(movements)) }, [movements])
