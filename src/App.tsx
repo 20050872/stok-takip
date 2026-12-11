@@ -148,7 +148,7 @@ function StockApp() {
       <div className="mx-auto max-w-[1500px]">
         <header className="mb-4 flex items-start justify-between gap-3">
           <div><h1 className="text-xl font-semibold tracking-tight">Stok Takip</h1><p className="mt-0.5 text-sm text-slate-500">{settings.company}</p></div>
-          <div className="flex items-center gap-3"><span role="status" className="text-xs text-emerald-400">{message}</span><button className={buttonClass} onClick={() => note('Bu sürümde oturum kapatma bağlantısı bulunmuyor.')}>Çıkış</button></div>
+          <div className="flex items-center gap-3"><span role="status" className="text-xs text-emerald-400">{message}</span><button className={buttonClass} onClick={() => { void supabase.auth.signOut() }}>Çıkış</button></div>
         </header>
 
         <section className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
