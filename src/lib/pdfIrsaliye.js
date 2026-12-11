@@ -45,7 +45,8 @@ function classify(cells) {
     else if (t.includes('kod')) role = 'sku'
     else if (t.includes('tutar') || t.includes('iskonto') || t.includes('kdv') || t.includes('vergi')) role = 'amt'
     else if (/s[ıi]ra/.test(t)) role = 'idx'
-    else if (/(mal|hizmet|ürün|urun|açıklama|aciklama)/.test(t)) role = 'name'
+    else if (/(açıklama|aciklama)/.test(t)) role = 'description'
+    else if (/(mal|hizmet|ürün|urun)/.test(t)) role = 'name'
     cols.push({ ...c, role, mid: c.x + c.w / 2 })
   }
   return cols
@@ -101,7 +102,7 @@ export function parseItems(pages) {
       const c = colOf(cols, it)
       if (idxCol ? (c === idxCol && /^\d{1,3}$/.test(it.str.trim())) : (c === qtyCol && isNumeric(it.str))) anchors.push(l.y)
     }
-    const rows = anchors.map(() => ({ name: [], sku: [], qty: [], cost: [] }))
+    const rows = anchors.map(() => ({ name: [], description: [], sku: [], qty: [], cost: [] }))
     for (const l of body) for (const it of l.items) {
       let ai = -1
       anchors.forEach((y, i) => { if (y >= l.y - 2.5) ai = i })
