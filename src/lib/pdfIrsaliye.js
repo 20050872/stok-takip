@@ -156,7 +156,7 @@ function parseOcrText(raw) {
     if (explicitQty) qty = Number(explicitQty[1])
     else {
       const possible = tailNumbers.map(num).filter((n) => Number.isInteger(n) && n > 0 && n <= 999)
-      if (possible.length && tailNumbers.length > 1 && !(possible.length === 1 && /\\bkg\\b/i.test(tail))) qty = possible[possible.length - 1]
+      if (possible.length && tailNumbers.length > 1 && !(possible.length === 1 && /\bkg\b/i.test(tail))) qty = possible[possible.length - 1]
     }
     const amounts = tailNumbers.map(num).filter((n) => n >= 100)
     const cost = amounts.length ? amounts[0] : 0
