@@ -27,7 +27,7 @@ export default function IrsaliyeReview({ irs, setIrs, rows, onApply }) {
             <td><select className={inp} value={it.term_days || ''} onChange={(e) => setItem(i, 'term_days', e.target.value ? Number(e.target.value) : null)}><option value="">Yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></td>
             <td><input className={inp + ' w-20'} type="number" min="0" value={it.qty} onChange={(e) => setItem(i, 'qty', Math.max(0, parseInt(e.target.value) || 0))} /></td>
             <td><input className={inp + ' w-24'} type="number" min="0" step="0.01" value={it.cost} onChange={(e) => setItem(i, 'cost', parseFloat(e.target.value) || 0)} /></td>
-            <td className="px-2">{m ? \`Mevcut: \${m.stock} → \${Number(m.stock) + it.qty}\` : 'Yeni ürün olarak eklenecek'}</td>
+            <td className="px-2">{m ? `Mevcut: ${m.stock} → ${Number(m.stock) + it.qty}` : 'Yeni ürün olarak eklenecek'}</td>
             <td><button className={btn} onClick={() => setIrs({ ...irs, items: irs.items.filter((_, j) => j !== i) })}>Çıkar</button></td>
           </tr>)
         })}</tbody></table></div>
