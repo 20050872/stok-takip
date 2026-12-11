@@ -34,7 +34,7 @@ function walkJson(v:any,out:any[]=[]){if(!v||typeof v!=="object")return out;if(A
 function jsonProducts(html:string){const out:any[]=[];for(const m of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){try{walkJson(JSON.parse(m[1]),out)}catch{}}return out;}
 function brandName(v:any){return typeof v==="string"?v:(v&&typeof v==="object"?String(v.name||""):"");}
 function offerPrice(p:any){const os=Array.isArray(p.offers)?p.offers:[p.offers];for(const o of os){if(!o)continue;const n=parseMoney(String(o.price??o.lowPrice??o.priceSpecification?.price??""));if(n)return n;}return null;}
-function meta(html:string,key:string){const re=new RegExp("<meta\\\\b(?=[^>]*(?:property|name)=['\\\"]"+key+"['\\\"])[^>]*content=['\\\"]([^'\\\"]+)['\\\"][^>]*>","i");return decode(html.match(re)?.[1]||"");}
+function meta(html:string,key:string){for(const m of html.matchAll(/<meta\\b[^>]*>/gi)){const tag=m[0];if(new RegExp("(?:property|name)=['\\\"]"+key+"['\\\"]","i").test(tag))return decode(tag.match(/content=['\\\"]([^'\\\"]+)['\\\"]/i)?.[1]||"");}return "";}
 async function mapLimit<T,R>(items:T[],limit:number,fn:(x:T)=>Promise<R>):Promise<R[]>{const out=new Array<R>(items.length);let next=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)break;try{out[i]=await fn(items[i])}catch{}}}));return out.filter(x=>x!==undefined);}
 async function scanCategory(category:any){
  const html=mainHtml(await getHtml(category.source_url));const candidates=new Map<string,any>();
