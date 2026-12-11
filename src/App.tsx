@@ -178,18 +178,19 @@ function StockApp() {
   }
 
   const addProduct = async () => {
+    const resolvedSku = form.sku.trim().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR')
     let resolvedName = form.name.trim()
     let resolvedCategory = form.category.trim()
     if (form.sku.trim()) {
       const { data: catalogMatch } = await supabase.from('product_catalog')
-        .select('product_name,category').ilike('product_code', form.sku.trim()).limit(1).maybeSingle()
+        .select('product_name,category').ilike('product_code', resolvedSku).limit(1).maybeSingle()
       if (catalogMatch) {
-        if (!resolvedName || resolvedName === form.sku.trim()) resolvedName = catalogMatch.product_name
+        if (!resolvedName || resolvedName === resolvedSku) resolvedName = catalogMatch.product_name
         if (!resolvedCategory) resolvedCategory = catalogMatch.category || ''
       }
     }
-    if (!resolvedName && !form.sku.trim()) return note('Ürün kodu veya ürün adı gerekli.')
-    if (!resolvedName) resolvedName = form.sku.trim()
+    if (!resolvedName && !resolvedSku) return note('Ürün kodu veya ürün adı gerekli.')
+    if (!resolvedName) resolvedName = resolvedSku
     const qty = Math.max(0, Number(form.stock) || 0)
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
     try {
@@ -200,7 +201,7 @@ function StockApp() {
           p_note_date: today,
           p_source: 'elle',
           p_items: [{
-            name: resolvedName, sku: form.sku.trim() || null, category: resolvedCategory || null,
+            name: resolvedName, sku: resolvedSku || null, category: resolvedCategory || null,
             wh: form.wh || settings.defaultWarehouse || 'Ana depo', qty, cost: Math.max(0, Number(form.cost) || 0),
             price: Math.max(0, Number(form.price) || 0), min: Math.max(0, Number(form.min) || 0),
             description: form.description.trim() || null, term_days: form.termDays ? Number(form.termDays) : null,
