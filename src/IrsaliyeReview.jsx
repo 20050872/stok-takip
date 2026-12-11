@@ -16,8 +16,8 @@ export default function IrsaliyeReview({ irs, setIrs, rows, onApply }) {
         <label className="text-xs text-gray-500">Tarih<input className={inp} type="date" value={irs.meta.date || ''} onChange={(e) => setMeta('date', e.target.value)} /></label>
       </div>
       {irs.items.length === 0 && <p className="mb-2 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-800">Ürün tablosu otomatik okunamadı. Aşağıdan satırları elle ekleyebilir veya XML dosyasını kullanabilirsiniz.</p>}
-      <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-sm">
-        <thead><tr className="text-left text-xs text-gray-500"><th>Ürün</th><th>Kod</th><th>Adet</th><th>Birim alış</th><th>Durum</th><th></th></tr></thead>
+      <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm">
+        <thead><tr className="text-left text-xs text-gray-500"><th>Ürün</th><th>Kod</th><th>Açıklama / Vade</th><th>Vade günü</th><th>Adet</th><th>Birim alış</th><th>Durum</th><th></th></tr></thead>
         <tbody>{irs.items.map((it, i) => {
           const m = rows.find((r) => (it.sku && r.sku && r.sku.toLowerCase() === it.sku.toLowerCase()) || (it.name && r.name.trim().toLowerCase() === it.name.trim().toLowerCase()))
           return (<tr key={i}>
@@ -31,7 +31,7 @@ export default function IrsaliyeReview({ irs, setIrs, rows, onApply }) {
         })}</tbody></table></div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button className={btnP} onClick={onApply}>Stoğa işle</button>
-        <button className={btn} onClick={() => setIrs({ ...irs, items: [...irs.items, { name: '', sku: '', qty: 1, cost: 0 }] })}>+ Satır ekle</button>
+        <button className={btn} onClick={() => setIrs({ ...irs, items: [...irs.items, { name: '', sku: '', description: '', term_days: null, qty: 1, cost: 0, line_total: 0 }] })}>+ Satır ekle</button>
         <button className={btn} onClick={() => setIrs(null)}>İptal</button>
       </div>
       {irs.raw && <details className="mt-3 text-xs text-gray-500"><summary className="cursor-pointer">PDF'ten okunan ham metin</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap">{irs.raw}</pre></details>}
