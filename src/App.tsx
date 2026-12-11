@@ -178,8 +178,18 @@ function StockApp() {
   }
 
   const addProduct = async () => {
-    if (!form.name.trim() && !form.sku.trim()) return note('Ürün kodu veya ürün adı gerekli.')
-    if (!form.name.trim() && form.sku.trim()) await lookupCatalogCode(form.sku)
+    let resolvedName = form.name.trim()
+    let resolvedCategory = form.category.trim()
+    if (form.sku.trim()) {
+      const { data: catalogMatch } = await supabase.from('product_catalog')
+        .select('product_name,category').ilike('product_code', form.sku.trim()).limit(1).maybeSingle()
+      if (catalogMatch) {
+        if (!resolvedName || resolvedName === form.sku.trim()) resolvedName = catalogMatch.product_name
+        if (!resolvedCategory) resolvedCategory = catalogMatch.category || ''
+      }
+    }
+    if (!resolvedName && !form.sku.trim()) return note('Ürün kodu veya ürün adı gerekli.')
+    if (!resolvedName) resolvedName = form.sku.trim()
     const qty = Math.max(0, Number(form.stock) || 0)
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
     try {
@@ -190,7 +200,7 @@ function StockApp() {
           p_note_date: today,
           p_source: 'elle',
           p_items: [{
-            name: form.name.trim() || form.sku.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
+            name: resolvedName, sku: form.sku.trim() || null, category: resolvedCategory || null,
             wh: form.wh || settings.defaultWarehouse || 'Ana depo', qty, cost: Math.max(0, Number(form.cost) || 0),
             price: Math.max(0, Number(form.price) || 0), min: Math.max(0, Number(form.min) || 0),
             description: form.description.trim() || null, term_days: form.termDays ? Number(form.termDays) : null,
@@ -200,7 +210,7 @@ function StockApp() {
         if (error) throw error
       } else {
         const { error } = await supabase.from('products').insert({
-          name: form.name.trim() || form.sku.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
+          name: resolvedName, sku: form.sku.trim() || null, category: resolvedCategory || null,
           wh: form.wh || settings.defaultWarehouse || 'Ana depo', stock: 0,
           cost: Math.max(0, Number(form.cost) || 0), price: Math.max(0, Number(form.price) || 0),
           min: Math.max(0, Number(form.min) || 0)
