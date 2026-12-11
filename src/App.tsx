@@ -101,7 +101,7 @@ function StockApp() {
 
   const note = (value: string) => { setMessage(value); window.setTimeout(() => setMessage(''), 7000) }
   const lookupCatalogCode = async (value: string) => {
-    const code = value.trim().replace(/\\s+/g, ' ').toLocaleUpperCase('tr-TR')
+    const code = value.trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR')
     if (!code) return
     const { data, error } = await supabase.from('product_catalog')
       .select('product_code,product_name,category,product_url')
@@ -234,7 +234,7 @@ function StockApp() {
         }
         const catalogMap = new Map(catalogRows.map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
         result.items = (result.items || []).map((it: any) => {
-          const match = catalogMap.get(String(it.sku || '').replace(/\\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
+          const match = catalogMap.get(String(it.sku || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
           return match ? { ...it, name: match.product_name, category: match.category || '', catalog_matched: true, catalog_url: match.product_url } : it
         })
         setIrs({ ...result, fileName: file.name })
