@@ -243,4 +243,48 @@ function Stok({ session }) {
 
       <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700"><table className="w-full min-w-[960px] text-sm">
         <thead><tr className="bg-gray-50 text-left text-xs text-gray-500 dark:bg-gray-800">
-          {['Ürün', 'Kod', 'Depo', 'Stok', 'Alış', 'Satış', 'Satılan', 'Toplam satış', 'İşlem'].map((h) =>
+                {['Ürün', 'Kod', 'Depo', 'Stok', 'Alış', 'Satış', 'Satılan', 'Toplam satış', 'İşlem'].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+        <tbody>
+          {list.length === 0 && <tr><td colSpan="9" className="p-6 text-center text-gray-500">Henüz ürün yok. Yukarıdaki formdan ekleyin.</td></tr>}
+          {list.map((r) => {
+            const st = num(r.stock)
+            return (<tr key={r.id} className="border-t border-gray-200 dark:border-gray-700">
+              <td className="p-2">{r.name}{r.category && <span className="ml-1 text-xs text-gray-400">({r.category})</span>}</td>
+              <td className="p-2">{r.sku}</td><td className="p-2">{r.wh}</td>
+              <td className={`p-2 font-semibold ${st === 0 ? 'text-red-600' : st <= num(r.min) ? 'text-amber-600' : ''}`}>{st}</td>
+              <td className="p-2">{tl(r.cost)}</td><td className="p-2">{tl(r.price)}</td><td className="p-2">{num(r.sold)}</td><td className="p-2">{tl(r.revenue)}</td>
+              <td className="p-2">{canWrite && <div className="flex items-center gap-1">
+                <input className={inp + ' w-16'} type="number" min="1" value={qty[r.id] ?? 1} onChange={(e) => setQty({ ...qty, [r.id]: e.target.value })} />
+                <button className={btnP} onClick={() => sell(r)}>Sat</button>
+                <button className={btn} onClick={() => addIn(r)}>+ Giriş</button>
+                <button className={btn} onClick={() => edit(r)}>Düzenle</button>
+                <button className={btn + ' text-red-600'} onClick={() => remove(r)}>{delConfirm === r.id ? 'Emin misin?' : 'Kaldır'}</button>
+              </div>}</td></tr>)
+          })}
+        </tbody></table></div>
+
+      <h3 className="mb-1 mt-6 font-medium">Son stok hareketleri</h3>
+      <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-sm"><tbody>
+        {moves.length === 0 && <tr><td className="p-2 text-gray-500">Henüz hareket yok</td></tr>}
+        {moves.map((m, i) => (<tr key={i} className="border-t border-gray-200 dark:border-gray-700">
+          <td className="p-1.5 text-gray-500">{new Date(m.created_at).toLocaleString('tr-TR')}</td><td className="p-1.5">{typeTr[m.type] || m.type}</td>
+          <td className="p-1.5">{m.products?.name}</td><td className={`p-1.5 text-right font-medium ${m.qty < 0 ? 'text-red-600' : 'text-green-700'}`}>{m.qty > 0 ? '+' : ''}{m.qty}</td></tr>))}
+      </tbody></table></div>
+    </div>
+  )
+}
+
+/* ---------------- Oturum kontrolü ---------------- */
+export default function App() {
+  const [session, setSession] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [recovery, setRecovery] = useState(false)
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false) })
+    const { data } = supabase.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true) })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  if (loading) return <p className="p-6">Yükleniyor…</p>
+  if (recovery) return <NewPassword onDone={() => setRecovery(false)} />
+  return session ? <Stok session={session} /> : <Auth />
+}
