@@ -31,15 +31,62 @@ function StockApp() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(KEY)
-      if (saved) setProducts(JSON.parse(saved))
-      const st = localStorage.getItem(SETTINGS_KEY)
-      if (st) setSettings(JSON.parse(st))
-      const mv = localStorage.getItem(MOVEMENTS_KEY)
-      if (mv) setMovements(JSON.parse(mv))
-    } catch (error) { console.error('Kayıtlı stok verisi okunamadı:', error) }
-    finally { setDataLoaded(true) }
+    let cancelled = false
+    async function loadCloudData() {
+      try {
+        const { data: productRows, error: productError } = await supabase
+          .from('products')
+          .select('id,name,sku,wh,category,stock,cost,price,min')
+          .eq('is_active', true)
+          .order('created_at', { ascending: true })
+        if (productError) throw productError
+        if (cancelled) return
+        setProducts((productRows || []).map((p: any) => ({
+          id: p.id, name: p.name, sku: p.sku || '', wh: p.wh || 'Ana depo',
+          category: p.category || '', stock: Number(p.stock) || 0, cost: Number(p.cost) || 0,
+          price: Number(p.price) || 0, min: Number(p.min) || 0, sold: 0, rev: 0
+        })))
+
+        const { data: movementRows, error: movementError } = await supabase
+          .from('stock_movements')
+          .select('id,type,qty,note,created_at,products(name)')
+          .order('created_at', { ascending: false })
+          .limit(30)
+        if (movementError) throw movementError
+        if (cancelled) return
+        const movementLabels: Record<string, string> = {
+          acilis: 'Açılış', satis: 'Satış', giris: 'Stok girişi',
+          irsaliye: 'İrsaliye girişi', duzeltme: 'Stok düzeltme'
+        }
+        setMovements((movementRows || []).map((m: any) => ({
+          id: m.id,
+          name: m.products?.name || m.note || 'Ürün',
+          type: movementLabels[m.type] || m.type,
+          qty: Number(m.qty) || 0,
+          date: new Date(m.created_at).toLocaleString('tr-TR')
+        })))
+
+        const { data: membership, error: membershipError } = await supabase
+          .from('memberships').select('org_id').limit(1).maybeSingle()
+        if (membershipError) throw membershipError
+        if (membership?.org_id) {
+          const { data: organization, error: organizationError } = await supabase
+            .from('organizations').select('name').eq('id', membership.org_id).maybeSingle()
+          if (organizationError) throw organizationError
+          if (organization?.name) setSettings(prev => ({
+            ...prev, company: organization.name,
+            warehouses: Array.from(new Set(['Ana depo', ...(productRows || []).map((p: any) => p.wh).filter(Boolean)]))
+          }))
+        }
+      } catch (error) {
+        console.error('Supabase stok verileri yüklenemedi:', error)
+        if (!cancelled) setMessage('Bulut verileri yüklenemedi. Konsolu kontrol edin.')
+      } finally {
+        if (!cancelled) setDataLoaded(true)
+      }
+    }
+    loadCloudData()
+    return () => { cancelled = true }
   }, [])
   useEffect(() => { if (dataLoaded) localStorage.setItem(KEY, JSON.stringify(products)) }, [products, dataLoaded])
   useEffect(() => { if (dataLoaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) }, [settings, dataLoaded])
