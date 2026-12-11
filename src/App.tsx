@@ -104,37 +104,56 @@ function StockApp() {
     const code = value.trim().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR')
     if (!code) return
     const { data, error } = await supabase.from('product_catalog')
-      .select('product_code,product_name,category,product_url')
+      .select('product_code,product_name,category,product_url,sale_price,list_price')
       .ilike('product_code', code).limit(1).maybeSingle()
     if (error) { console.warn('Ürün kataloğu aranamadı:', error.message); return }
     if (data) {
-      setForm(prev => ({ ...prev, sku: data.product_code, name: data.product_name, category: data.category || prev.category }))
+      setForm(prev => ({ ...prev, sku: data.product_code, name: data.product_name, category: data.category || prev.category, price: Number(data.sale_price || data.list_price || prev.price) }))
       note('Arçelik kataloğundan tanındı: ' + data.product_name)
     }
   }
   const syncArcelikCatalog = async () => {
     if (catalogSyncing) return
     setCatalogSyncing(true)
-    note('Arçelik resmi ürün kataloğu taranıyor…')
+    note('Arçelik site haritası ve ürün kataloğu taranıyor…')
     try {
-      const { data, error } = await supabase.functions.invoke('sync-arcelik-catalog', { body: {} })
-      if (error) throw error
-      const records = (data?.products || []).map((p: any) => ({
-        ...p, last_verified_at: new Date().toISOString()
-      }))
-      if (records.length) {
-        const { error: saveError } = await supabase.from('product_catalog')
-          .upsert(records, { onConflict: 'brand,product_code' })
-        if (saveError) throw saveError
-      }
+      const { data: discovery, error: discoveryError } = await supabase.functions.invoke('sync-arcelik-catalog-v2', { body: { action: 'discover' } })
+      if (discoveryError) throw discoveryError
+      const categories = discovery?.categories || []
+      if (!categories.length) throw new Error('Arçelik kategori listesi alınamadı.')
+      const categoryRows = categories.map((item: any) => ({ ...item, last_scanned_at: new Date().toISOString() }))
+      const { error: categoryError } = await supabase.from('product_catalog_categories')
+        .upsert(categoryRows, { onConflict: 'category_slug' })
+      if (categoryError) throw categoryError
+
+      let offset = 0
+      let processed = 0
+      let priced = 0
+      let scanned = 0
+      do {
+        const { data, error } = await supabase.functions.invoke('sync-arcelik-catalog-v2', {
+          body: { action: 'scan', categories, offset, batch_size: 3 }
+        })
+        if (error) throw error
+        const records = (data?.products || []).map((p: any) => ({ ...p, last_verified_at: new Date().toISOString() }))
+        if (records.length) {
+          const { error: saveError } = await supabase.from('product_catalog')
+            .upsert(records, { onConflict: 'brand,product_code' })
+          if (saveError) throw saveError
+          processed += records.length
+          priced += records.filter((p: any) => Number(p.sale_price || p.list_price) > 0).length
+        }
+        scanned += Number(data?.scanned_categories || 0)
+        offset = data?.next_offset == null ? -1 : Number(data.next_offset)
+        note('Arçelik kataloğu taranıyor… ' + scanned + '/' + categories.length + ' kategori, ' + processed + ' doğrulanmış ürün')
+      } while (offset >= 0)
+
       const { count, error: countError } = await supabase.from('product_catalog')
         .select('id', { count: 'exact', head: true })
       if (countError) throw countError
-      setCatalogCount(count || records.length)
-      if (records.length) localStorage.setItem('vyt-arcelik-catalog-sync-at', String(Date.now()))
-      note(records.length
-        ? 'Arçelik kataloğu güncellendi. ' + records.length + ' ürün kodu işlendi.'
-        : 'Resmi katalog sayfalarında yeni ürün kodu bulunamadı. Mevcut katalog korunuyor.')
+      setCatalogCount(count || 0)
+      localStorage.setItem('vyt-arcelik-catalog-sync-at', String(Date.now()))
+      note('Katalog güncellendi: ' + categories.length + ' kategori tarandı; ' + processed + ' ürün işlendi, ' + priced + ' üründe fiyat bulundu. Toplam katalog: ' + (count || 0))
     } catch (error: any) {
       console.error('Arçelik kataloğu güncellenemedi:', error)
       note('Katalog güncellenemedi: ' + (error?.message || 'Bilinmeyen hata'))
@@ -191,10 +210,11 @@ function StockApp() {
     let resolvedCategory = form.category.trim()
     if (form.sku.trim()) {
       const { data: catalogMatch } = await supabase.from('product_catalog')
-        .select('product_name,category').ilike('product_code', resolvedSku).limit(1).maybeSingle()
+        .select('product_name,category,sale_price,list_price').ilike('product_code', resolvedSku).limit(1).maybeSingle()
       if (catalogMatch) {
         if (!resolvedName || resolvedName === resolvedSku) resolvedName = catalogMatch.product_name
         if (!resolvedCategory) resolvedCategory = catalogMatch.category || ''
+        if (!(Number(form.price) > 0)) form.price = Number(catalogMatch.sale_price || catalogMatch.list_price || 0)
       }
     }
     if (!resolvedName && !resolvedSku) return note('Ürün kodu veya ürün adı gerekli.')
@@ -248,13 +268,13 @@ function StockApp() {
         let catalogRows: any[] = []
         if (codes.length) {
           const { data: matches, error: catalogError } = await supabase.from('product_catalog')
-            .select('product_code,product_name,category,product_url').in('product_code', codes)
+            .select('product_code,product_name,category,product_url,sale_price,list_price').in('product_code', codes)
           if (!catalogError) catalogRows = matches || []
         }
         const catalogMap = new Map(catalogRows.map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
         result.items = (result.items || []).map((it: any) => {
           const match = catalogMap.get(String(it.sku || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
-          return match ? { ...it, name: match.product_name, category: match.category || '', catalog_matched: true, catalog_url: match.product_url } : it
+          return match ? { ...it, name: match.product_name, category: match.category || '', price: Number(match.sale_price || match.list_price || it.price || 0), catalog_matched: true, catalog_url: match.product_url } : it
         })
         setIrs({ ...result, fileName: file.name })
         note(result.items?.length ? result.items.length + ' ürün satırı kontrol için hazır.' : 'PDF okundu, ürün satırı bulunamadı.')
@@ -319,11 +339,21 @@ function StockApp() {
           category: String(item.category || '').trim() || null,
           description: String(item.description || '').trim() || null,
           qty: Number(item.qty), cost: Number(item.cost) || 0,
+          price: Number(item.price) || 0,
           term_days: item.term_days ? Number(item.term_days) : null,
           line_total: Number(item.line_total) || Number(item.cost || 0) * Number(item.qty)
         }))
       })
       if (error) throw error
+      const productIds: string[] = data?.product_ids || []
+      await Promise.all(valid.map(async (item: any, index: number) => {
+        const salePrice = Number(item.price) || 0
+        const productId = productIds[index]
+        if (salePrice > 0 && productId) {
+          const { error: priceError } = await supabase.from('products').update({ price: salePrice }).eq('id', productId)
+          if (priceError) console.warn('Ürün satış fiyatı güncellenemedi:', priceError.message)
+        }
+      }))
       await refreshInventory()
       setVadeRefresh(v => v + 1)
       setIrs(null)
@@ -406,12 +436,12 @@ function StockApp() {
 
         <section className="overflow-hidden rounded-lg border border-slate-700 bg-[#111319]">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-slate-800/90 text-xs text-slate-400"><tr>{['Ürün','Kod','Depo','Stok','Alış','Satış','Satılan','Toplam satış','İşlem'].map(h => <th key={h} className="border-b border-slate-700 px-3 py-2.5 font-medium">{h}</th>)}</tr></thead>
+            <table className="w-full min-w-[1100px] text-left text-sm">
+              <thead className="bg-slate-800/90 text-xs text-slate-400"><tr>{['Ürün','Kod','Depo','Stok','Geliş / Alış','Satış','Birim kâr','Kâr marjı','Satılan','Toplam satış','İşlem'].map(h => <th key={h} className="border-b border-slate-700 px-3 py-2.5 font-medium">{h}</th>)}</tr></thead>
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="h-20 text-center text-slate-500">Henüz ürün yok. Yukarıdaki formdan ekleyin.</td>
+                    <td colSpan={11} className="h-20 text-center text-slate-500">Henüz ürün yok. Yukarıdaki formdan ekleyin.</td>
                   </tr>
                 ) : (
                   filtered.map((p) => (
@@ -425,6 +455,8 @@ function StockApp() {
                       <td className="px-3 py-2.5 font-medium">{p.stock}</td>
                       <td className="px-3 py-2.5">{money(p.cost)}</td>
                       <td className="px-3 py-2.5">{money(p.price)}</td>
+                      <td className="px-3 py-2.5 font-medium text-emerald-400">{money(Number(p.price) - Number(p.cost))}</td>
+                      <td className="px-3 py-2.5">{Number(p.price) > 0 ? (((Number(p.price) - Number(p.cost)) / Number(p.price)) * 100).toFixed(1) + '%' : '—'}</td>
                       <td className="px-3 py-2.5">{p.sold}</td>
                       <td className="px-3 py-2.5">{money(p.rev)}</td>
                       <td className="px-3 py-2.5">
