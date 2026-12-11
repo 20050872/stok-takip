@@ -256,7 +256,7 @@ function StockApp() {
           if (!catalogError) {
             const map = new Map((matches || []).map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
             result.items = result.items.map((it: any) => {
-              const match = map.get(String(it.sku || '').replace(/\\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
+              const match = map.get(String(it.sku || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
               return match ? { ...it, name: match.product_name, category: match.category || '', catalog_matched: true, catalog_url: match.product_url } : it
             })
           }
