@@ -17,7 +17,7 @@ export default function IrsaliyeReview({ irs, setIrs, rows, onApply }) {
       </div>
       {irs.items.length === 0 && <p className="mb-2 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-800">Ürün tablosu otomatik okunamadı. Aşağıdan satırları elle ekleyebilir veya XML dosyasını kullanabilirsiniz.</p>}
       <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm">
-        <thead><tr className="text-left text-xs text-gray-500"><th>Ürün</th><th>Kod</th><th>Açıklama / Vade</th><th>Vade günü</th><th>Adet</th><th>Birim alış</th><th>Durum</th><th></th></tr></thead>
+        <thead><tr className="text-left text-xs text-gray-500"><th>Ürün</th><th>Kod</th><th>Açıklama / Vade</th><th>Vade günü</th><th>Adet</th><th>Birim alış</th><th>Satış fiyatı</th><th>Birim kâr</th><th>Durum</th><th></th></tr></thead>
         <tbody>{irs.items.map((it, i) => {
           const m = rows.find((r) => (it.sku && r.sku && r.sku.toLowerCase() === it.sku.toLowerCase()) || (it.name && r.name.trim().toLowerCase() === it.name.trim().toLowerCase()))
           return (<tr key={i}>
@@ -27,6 +27,8 @@ export default function IrsaliyeReview({ irs, setIrs, rows, onApply }) {
             <td><select className={inp} value={it.term_days || ''} onChange={(e) => setItem(i, 'term_days', e.target.value ? Number(e.target.value) : null)}><option value="">Yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></td>
             <td><input className={inp + ' w-20'} type="number" min="0" value={it.qty} onChange={(e) => setItem(i, 'qty', Math.max(0, parseInt(e.target.value) || 0))} /></td>
             <td><input className={inp + ' w-24'} type="number" min="0" step="0.01" value={it.cost} onChange={(e) => setItem(i, 'cost', parseFloat(e.target.value) || 0)} /></td>
+            <td><input className={inp + ' w-24'} type="number" min="0" step="0.01" value={it.price ?? m?.price ?? 0} onChange={(e) => setItem(i, 'price', parseFloat(e.target.value) || 0)} /></td>
+            <td className="px-2 font-medium text-emerald-600">{(Number(it.price ?? m?.price ?? 0) - Number(it.cost || 0)).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}</td>
             <td className="px-2">{m ? `Mevcut: ${m.stock} → ${Number(m.stock) + it.qty}` : 'Yeni ürün olarak eklenecek'}</td>
             <td><button className={btn} onClick={() => setIrs({ ...irs, items: irs.items.filter((_, j) => j !== i) })}>Çıkar</button></td>
           </tr>)
