@@ -377,9 +377,15 @@ function StockApp() {
   return (
     <main className="min-h-screen bg-[#0f1117] px-3 py-3 text-slate-100 sm:px-4">
       <div className="mx-auto max-w-[1500px]">
-        <header className="mb-4 flex items-start justify-between gap-3">
-          <div><h1 className="text-xl font-semibold tracking-tight">Stok Takip</h1><p className="mt-0.5 text-sm text-slate-500">{settings.company}</p></div>
-          <div className="flex items-center gap-3"><span role="status" className="text-xs text-emerald-400">{message}</span><button className={buttonClass} onClick={() => { void supabase.auth.signOut() }}>Çıkış</button></div>
+        <header className="mb-4 flex min-h-[68px] items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-gradient-to-r from-[#101827] via-[#0d1421] to-[#0b101a] px-3 py-2.5 shadow-[0_8px_30px_rgba(0,90,220,0.10)] sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <img src="/vektor-stock-logo.svg" alt="Vektör Stock" className="h-11 w-auto max-w-[190px] object-contain sm:h-[50px] sm:max-w-[220px]" />
+            <div className="hidden border-l border-slate-700 pl-3 sm:block">
+              <p className="text-sm font-medium tracking-wide text-slate-200">Akıllı Stok Yönetimi</p>
+              <p className="mt-0.5 text-xs text-slate-500">{settings.company}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-3"><span role="status" className="max-w-[240px] text-right text-xs text-emerald-400">{message}</span><button className={buttonClass} onClick={() => { void supabase.auth.signOut() }}>Çıkış</button></div>
         </header>
 
         <details className="mb-3 rounded-lg border border-slate-800 bg-[#111319]">
