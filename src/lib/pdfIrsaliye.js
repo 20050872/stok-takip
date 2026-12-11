@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { createWorker } from 'tesseract.js'
 // PDF e-irsaliye / e-fatura okuyucu: PDF içindeki metni çıkarır, ürün tablosunu sütun konumlarına göre ayrıştırır.
 // Yapay zekâ kullanmaz, ücretsizdir. Sonuç mutlaka kullanıcı onay ekranında kontrol edilir.
 
@@ -137,17 +138,80 @@ export function parseItems(pages) {
   return { meta: { noteNo, date, supplier }, items: all, raw: text }
 }
 
-export async function readPdfIrsaliye(file) {
+function parseOcrText(raw) {
+  const lines = raw.split(/\r?\n/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const all = []
+  const codeRe = /\b\d{4,6}\s+[A-Z]{1,5}(?:\s+[A-Z0-9]{1,4})?\b/i
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const cm = line.match(codeRe)
+    if (!cm) continue
+    const code = cm[0].toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim()
+    const context = [line, lines[i + 1] || '', lines[i + 2] || ''].join(' ')
+    const tail = line.slice((cm.index || 0) + cm[0].length).replace(/^[|:–—-]\s*/, '').trim()
+    const term = context.match(/\b(30|45|60|75|90|120|150|180|240|360)\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/i)
+    const tailNumbers = tail.match(/\d[\d.,]*/g) || []
+    let qty = 0
+    const explicitQty = context.match(/\b(\d{1,4})\s*(?:adet|ad\.?|pcs)\b/i)
+    if (explicitQty) qty = Number(explicitQty[1])
+    else {
+      const possible = tailNumbers.map(num).filter((n) => Number.isInteger(n) && n > 0 && n <= 999)
+      if (possible.length && tailNumbers.length > 1) qty = possible[0]
+    }
+    const amounts = tailNumbers.map(num).filter((n) => n >= 100)
+    const cost = amounts.length ? amounts[0] : 0
+    const description = context.trim()
+    const name = tail.replace(/\b\d{1,4}\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/ig, '').replace(/\b\d[\d.,]*\b/g, '').trim() || code
+    all.push({ name, sku: code, description, term_days: term ? Number(term[1]) : null, qty, cost, line_total: qty * cost, ocr: true })
+  }
+  const noteNo = (raw.match(/(?:irsaliye|fatura|belge)\s*(?:no|numarası)\s*[:：]?\s*([A-Za-z0-9/-]{4,24})/i) || [])[1] || ''
+  const dm = raw.match(/(?:tarih[iı]?|düzenleme tarihi)?\s*[:：]?\s*(\d{2})[./-](\d{2})[./-](20\d{2})/i)
+  return { meta: { noteNo, date: dm ? dm[3] + '-' + dm[2] + '-' + dm[1] : '', supplier: '' }, items: all, raw, ocrUsed: true }
+}
+
+export async function readPdfIrsaliye(file, onProgress = () => {}) {
   const mod = await import('pdfjs-dist')
   const lib = mod.getDocument ? mod : mod.default
-  const worker = await import('pdfjs-dist/build/pdf.worker.min.js?url')
-  lib.GlobalWorkerOptions.workerSrc = worker.default
+  const workerUrl = await import('pdfjs-dist/build/pdf.worker.min.js?url')
+  lib.GlobalWorkerOptions.workerSrc = workerUrl.default
   const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
   const pages = []
+  const pageObjects = []
+  let textCount = 0
   for (let p = 1; p <= doc.numPages; p++) {
-    const c = await (await doc.getPage(p)).getTextContent()
-    pages.push(c.items.map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0 })))
+    const page = await doc.getPage(p)
+    pageObjects.push(page)
+    const content = await page.getTextContent()
+    const items = content.items.map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0 }))
+    textCount += items.reduce((n, i) => n + i.str.trim().length, 0)
+    pages.push(items)
   }
-  if (!pages.some((pg) => pg.some((i) => i.str.trim()))) throw new Error('PDF içinde okunabilir metin yok (taranmış görüntü olabilir). XML dosyasını kullanın.')
-  return parseItems(pages)
+  if (textCount >= 60) return parseItems(pages)
+  onProgress('PDF taranmış görüntü olarak algılandı. OCR başlatılıyor…')
+  const ocrWorker = await createWorker('tur+eng', 1, {
+    logger: (m) => { if (m.status === 'recognizing text') onProgress('OCR okunuyor: %' + Math.round((m.progress || 0) * 100)) },
+    workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
+    corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.1',
+    langPath: 'https://tessdata.projectnaptha.com/4.0.0'
+  })
+  try {
+    const ocrPages = []
+    for (let i = 0; i < pageObjects.length; i++) {
+      const page = pageObjects[i]
+      const viewport = page.getViewport({ scale: 2 })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(viewport.width)
+      canvas.height = Math.ceil(viewport.height)
+      const context = canvas.getContext('2d')
+      await page.render({ canvasContext: context, viewport }).promise
+      const result = await ocrWorker.recognize(canvas)
+      ocrPages.push(result.data.text || '')
+      onProgress('Sayfa ' + (i + 1) + '/' + pageObjects.length + ' OCR tamamlandı')
+    }
+    const result = parseOcrText(ocrPages.join('\n'))
+    if (!result.items.length) throw new Error('Taranmış PDF okundu ancak ürün kodu satırı bulunamadı. PDF netliğini kontrol edin.')
+    return result
+  } finally {
+    await ocrWorker.terminate()
+  }
 }
