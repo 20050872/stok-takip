@@ -149,14 +149,14 @@ function parseOcrText(raw) {
     const code = cm[0].toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim()
     const context = [line, lines[i + 1] || '', lines[i + 2] || ''].join(' ')
     const tail = line.slice((cm.index || 0) + cm[0].length).replace(/^[|:–—-]\s*/, '').trim()
-    const term = context.match(/\b(30|45|60|75|90|120|150|180|240|360)\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/i)
+    const term = context.match(/\b(\\d{1,4})\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/i)
     const tailNumbers = tail.match(/\d[\d.,]*/g) || []
     let qty = 0
     const explicitQty = context.match(/\b(\d{1,4})\s*(?:adet|ad\.?|pcs)\b/i)
     if (explicitQty) qty = Number(explicitQty[1])
     else {
       const possible = tailNumbers.map(num).filter((n) => Number.isInteger(n) && n > 0 && n <= 999)
-      if (possible.length && tailNumbers.length > 1) qty = possible[0]
+      if (possible.length && tailNumbers.length > 1 && !(possible.length === 1 && /\\bkg\\b/i.test(tail))) qty = possible[possible.length - 1]
     }
     const amounts = tailNumbers.map(num).filter((n) => n >= 100)
     const cost = amounts.length ? amounts[0] : 0
