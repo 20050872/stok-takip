@@ -117,8 +117,12 @@ export function parseItems(pages) {
       let sku = r.sku.join(' ').replace(/\s+/g, ' ').trim()
       const combined = [name, description].filter(Boolean).join(' ').trim()
       if (!sku) {
-        const code = combined.match(/^(\d{4,}(?:\s+[A-Z]{1,4})?)\s+(.+)$/i)
-        if (code) { sku = code[1].trim(); if (!name) name = code[2].trim() }
+        const code = combined.match(/\b(\d{4,6}\s+[A-Z]{1,5}(?:\s+[A-Z0-9]{1,4})?)\b/i)
+        if (code) {
+          sku = code[1].trim()
+          if (!name) name = combined.replace(code[1], '').trim()
+          else name = name.replace(code[1], '').trim()
+        }
       }
       if (!name && description) name = description.replace(/\b\d{1,4}\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/ig, '').trim() || description
       if (!name && !sku) continue
