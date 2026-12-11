@@ -17,7 +17,7 @@ function fullUrl(href: string) { try { const u=new URL(href,BASE); return u.host
 function slugFrom(url: string) { try { return new URL(url).pathname.split("/").filter(Boolean).pop() || ""; } catch { return ""; } }
 function modelCode(s: string) {
  const t=decode(s).replace(/[-_]+/g," ").replace(/\s+/g," ").toLocaleUpperCase("tr-TR");
- const ps=[/\b\d{4,6}\s+[A-Z]{1,5}(?:\s+[A-Z0-9]{1,4})?\b/,\b[A-Z]{1,3}\s*\d{3,5}\s*[A-Z0-9]{0,4}(?:\s+[A-Z0-9]{1,4})?\b/,\b[A-Z0-9]{2,5}[- ]\d{3,6}(?:[- ][A-Z0-9]{1,5})?\b/];
+ const ps=[/\b\d{4,6}\s+[A-Z]{1,5}(?:\s+[A-Z0-9]{1,4})?\b/,/\b[A-Z]{1,3}\s*\d{3,5}\s*[A-Z0-9]{0,4}(?:\s+[A-Z0-9]{1,4})?\b/,/\b[A-Z0-9]{2,5}[- ]\d{3,6}(?:[- ][A-Z0-9]{1,5})?\b/];
  for(const p of ps){const m=t.match(p);if(m)return m[0].replace(/\s+/g," ").trim();} return "";
 }
 function parseMoney(s: string): number|null { const raw=s.replace(/[^\d.,]/g,"").trim(); if(!raw)return null; let n=raw; if(raw.includes(","))n=raw.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(?:\.\d{3})+$/.test(raw))n=raw.replace(/\./g,""); const v=Number(n); return Number.isFinite(v)&&v>0?v:null; }
@@ -34,7 +34,7 @@ function walkJson(v:any,out:any[]=[]){if(!v||typeof v!=="object")return out;if(A
 function jsonProducts(html:string){const out:any[]=[];for(const m of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){try{walkJson(JSON.parse(m[1]),out)}catch{}}return out;}
 function brandName(v:any){return typeof v==="string"?v:(v&&typeof v==="object"?String(v.name||""):"");}
 function offerPrice(p:any){const os=Array.isArray(p.offers)?p.offers:[p.offers];for(const o of os){if(!o)continue;const n=parseMoney(String(o.price??o.lowPrice??o.priceSpecification?.price??""));if(n)return n;}return null;}
-function meta(html:string,key:string){for(const m of html.matchAll(/<meta\\b[^>]*>/gi)){const tag=m[0];if(new RegExp("(?:property|name)=['\\\"]"+key+"['\\\"]","i").test(tag))return decode(tag.match(/content=['\\\"]([^'\\\"]+)['\\\"]/i)?.[1]||"");}return "";}
+function meta(html:string,key:string){const tags=html.match(/<meta\b[^>]*>/gi)||[];for(const tag of tags){const prop=tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1];const value=tag.match(/content=["']([^"']+)["']/i)?.[1];if(prop?.toLowerCase()===key.toLowerCase())return decode(value||"");}return "";}
 async function mapLimit<T,R>(items:T[],limit:number,fn:(x:T)=>Promise<R>):Promise<R[]>{const out=new Array<R>(items.length);let next=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)break;try{out[i]=await fn(items[i])}catch{}}}));return out.filter(x=>x!==undefined);}
 async function scanCategory(category:any){
  const html=mainHtml(await getHtml(category.source_url));const candidates=new Map<string,any>();
