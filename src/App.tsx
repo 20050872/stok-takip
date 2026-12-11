@@ -28,6 +28,8 @@ function StockApp() {
   const [message, setMessage] = useState('')
   const [form, setForm] = useState({ name: '', sku: '', category: '', wh: 'Ana depo', stock: 0, cost: 0, price: 0, min: 5, description: '', termDays: '' })
   const [vadeRefresh, setVadeRefresh] = useState(0)
+  const [catalogCount, setCatalogCount] = useState(0)
+  const [catalogSyncing, setCatalogSyncing] = useState(false)
   const [irs, setIrs] = useState<any>(null)
   const [movements, setMovements] = useState<Movement[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
@@ -68,6 +70,9 @@ function StockApp() {
           date: new Date(m.created_at).toLocaleString('tr-TR')
         })))
 
+        const { count: catalogTotal } = await supabase.from('product_catalog').select('id', { count: 'exact', head: true })
+        if (!cancelled) setCatalogCount(catalogTotal || 0)
+
         const { data: membership, error: membershipError } = await supabase
           .from('memberships').select('org_id').limit(1).maybeSingle()
         if (membershipError) throw membershipError
@@ -94,7 +99,46 @@ function StockApp() {
   useEffect(() => { if (dataLoaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) }, [settings, dataLoaded])
   useEffect(() => { if (dataLoaded) localStorage.setItem(MOVEMENTS_KEY, JSON.stringify(movements)) }, [movements, dataLoaded])
 
-  const note = (value: string) => { setMessage(value); window.setTimeout(() => setMessage(''), 5000) }
+  const note = (value: string) => { setMessage(value); window.setTimeout(() => setMessage(''), 7000) }
+  const lookupCatalogCode = async (value: string) => {
+    const code = value.trim().replace(/\\s+/g, ' ').toLocaleUpperCase('tr-TR')
+    if (!code) return
+    const { data, error } = await supabase.from('product_catalog')
+      .select('product_code,product_name,category,product_url')
+      .ilike('product_code', code).limit(1).maybeSingle()
+    if (error) { console.warn('Ürün kataloğu aranamadı:', error.message); return }
+    if (data) {
+      setForm(prev => ({ ...prev, sku: data.product_code, name: data.product_name, category: data.category || prev.category }))
+      note('Arçelik kataloğundan tanındı: ' + data.product_name)
+    }
+  }
+  const syncArcelikCatalog = async () => {
+    if (catalogSyncing) return
+    setCatalogSyncing(true)
+    note('Arçelik resmi ürün kataloğu taranıyor…')
+    try {
+      const { data, error } = await supabase.functions.invoke('sync-arcelik-catalog', { body: {} })
+      if (error) throw error
+      const records = (data?.products || []).map((p: any) => ({
+        ...p, last_verified_at: new Date().toISOString()
+      }))
+      if (records.length) {
+        const { error: saveError } = await supabase.from('product_catalog')
+          .upsert(records, { onConflict: 'brand,product_code' })
+        if (saveError) throw saveError
+      }
+      const { count, error: countError } = await supabase.from('product_catalog')
+        .select('id', { count: 'exact', head: true })
+      if (countError) throw countError
+      setCatalogCount(count || records.length)
+      note(records.length
+        ? 'Arçelik kataloğu güncellendi. ' + records.length + ' ürün kodu işlendi.'
+        : 'Resmi katalog sayfalarında yeni ürün kodu bulunamadı. Mevcut katalog korunuyor.')
+    } catch (error: any) {
+      console.error('Arçelik kataloğu güncellenemedi:', error)
+      note('Katalog güncellenemedi: ' + (error?.message || 'Bilinmeyen hata'))
+    } finally { setCatalogSyncing(false) }
+  }
   const refreshInventory = async () => {
     const { data: productRows, error: productError } = await supabase.from('products')
       .select('id,name,sku,wh,category,stock,cost,price,min').eq('is_active', true).order('created_at', { ascending: true })
@@ -134,7 +178,8 @@ function StockApp() {
   }
 
   const addProduct = async () => {
-    if (!form.name.trim()) return note('Ürün adı gerekli.')
+    if (!form.name.trim() && !form.sku.trim()) return note('Ürün kodu veya ürün adı gerekli.')
+    if (!form.name.trim() && form.sku.trim()) await lookupCatalogCode(form.sku)
     const qty = Math.max(0, Number(form.stock) || 0)
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
     try {
@@ -145,7 +190,7 @@ function StockApp() {
           p_note_date: today,
           p_source: 'elle',
           p_items: [{
-            name: form.name.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
+            name: form.name.trim() || form.sku.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
             wh: form.wh || settings.defaultWarehouse || 'Ana depo', qty, cost: Math.max(0, Number(form.cost) || 0),
             price: Math.max(0, Number(form.price) || 0), min: Math.max(0, Number(form.min) || 0),
             description: form.description.trim() || null, term_days: form.termDays ? Number(form.termDays) : null,
@@ -155,7 +200,7 @@ function StockApp() {
         if (error) throw error
       } else {
         const { error } = await supabase.from('products').insert({
-          name: form.name.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
+          name: form.name.trim() || form.sku.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
           wh: form.wh || settings.defaultWarehouse || 'Ana depo', stock: 0,
           cost: Math.max(0, Number(form.cost) || 0), price: Math.max(0, Number(form.price) || 0),
           min: Math.max(0, Number(form.min) || 0)
@@ -179,7 +224,19 @@ function StockApp() {
     if (file.name.toLowerCase().endsWith('.pdf')) {
       note('PDF irsaliye okunuyor...')
       try {
-        const result = await readPdfIrsaliye(file)
+        const result = await readPdfIrsaliye(file, (status: string) => note(status))
+        const codes = Array.from(new Set((result.items || []).map((it: any) => String(it.sku || '').trim()).filter(Boolean)))
+        let catalogRows: any[] = []
+        if (codes.length) {
+          const { data: matches, error: catalogError } = await supabase.from('product_catalog')
+            .select('product_code,product_name,category,product_url').in('product_code', codes)
+          if (!catalogError) catalogRows = matches || []
+        }
+        const catalogMap = new Map(catalogRows.map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
+        result.items = (result.items || []).map((it: any) => {
+          const match = catalogMap.get(String(it.sku || '').replace(/\\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
+          return match ? { ...it, name: match.product_name, category: match.category || '', catalog_matched: true, catalog_url: match.product_url } : it
+        })
         setIrs({ ...result, fileName: file.name })
         note(result.items?.length ? result.items.length + ' ürün satırı kontrol için hazır.' : 'PDF okundu, ürün satırı bulunamadı.')
       } catch (error) {
@@ -219,7 +276,8 @@ function StockApp() {
         p_note_date: irs.meta?.date || today,
         p_source: 'pdf',
         p_items: valid.map((item: any) => ({
-          name: String(item.name).trim(), sku: String(item.sku || '').trim() || null,
+          name: String(item.name || item.sku).trim(), sku: String(item.sku || '').trim() || null,
+          category: String(item.category || '').trim() || null,
           description: String(item.description || '').trim() || null,
           qty: Number(item.qty), cost: Number(item.cost) || 0,
           term_days: item.term_days ? Number(item.term_days) : null,
@@ -267,7 +325,7 @@ function StockApp() {
         <section className="mb-4 rounded-lg border border-slate-700 bg-[#111319] p-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <Field label="Ürün adı"><input className={inputClass} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ürün adı" /></Field>
-            <Field label="Stok kodu"><input className={inputClass} value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} placeholder="Stok kodu" /></Field>
+            <Field label="Stok kodu"><input className={inputClass} value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} onBlur={e => { void lookupCatalogCode(e.target.value) }} placeholder="Stok kodu" /></Field>
             <Field label="Kategori"><input className={inputClass} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Kategori" /></Field>
             <Field label="Depo / raf"><select className={inputClass} value={form.wh} onChange={e => setForm({ ...form, wh: e.target.value })}>{Array.from(new Set([...(settings.warehouses || []), form.wh])).map(w => <option key={w} value={w}>{w}</option>)}</select></Field>
             <Field label="Stok"><input className={inputClass} type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: Number(e.target.value) })} /></Field>
@@ -281,9 +339,10 @@ function StockApp() {
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             <button onClick={addProduct} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Ürün ekle</button>
-            <button onClick={() => fileRef.current?.click()} className={buttonClass}>İrsaliye yükle (XML / PDF)</button>
+            <button onClick={() => fileRef.current?.click()} className={buttonClass}>İrsaliye yükle (PDF / Excel)</button>
+            <button onClick={syncArcelikCatalog} disabled={catalogSyncing} className={buttonClass}>{catalogSyncing ? 'Katalog taranıyor…' : 'Arçelik kataloğunu güncelle'}</button>
             <button onClick={exportExcel} className={buttonClass}>Excel dışa aktar</button>
-            <input ref={fileRef} type="file" accept=".pdf,.xml,.xlsx,.xls,.csv" className="hidden" onChange={importFile} />
+            <input ref={fileRef} type="file" accept=".pdf,.xlsx,.xls,.csv" className="hidden" onChange={importFile} />
           </div>
         </section>
 
