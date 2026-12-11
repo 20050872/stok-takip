@@ -101,7 +101,7 @@ function StockApp() {
 
   const note = (value: string) => { setMessage(value); window.setTimeout(() => setMessage(''), 7000) }
   const lookupCatalogCode = async (value: string) => {
-    const code = value.trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR')
+    const code = value.trim().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR')
     if (!code) return
     const { data, error } = await supabase.from('product_catalog')
       .select('product_code,product_name,category,product_url')
