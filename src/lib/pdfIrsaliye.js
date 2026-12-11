@@ -111,10 +111,20 @@ export function parseItems(pages) {
       if (c && rows[ai][c.role]) rows[ai][c.role].push(it.str.trim())
     }
     for (const r of rows) {
-      const name = r.name.join(' ').replace(/\s+/g, ' ').trim()
-      const sku = r.sku.join(' ').replace(/\s+/g, ' ').trim()
+      let name = r.name.join(' ').replace(/\s+/g, ' ').trim()
+      const description = r.description.join(' ').replace(/\s+/g, ' ').trim()
+      let sku = r.sku.join(' ').replace(/\s+/g, ' ').trim()
+      const combined = [name, description].filter(Boolean).join(' ').trim()
+      if (!sku) {
+        const code = combined.match(/^(\d{4,}(?:\s+[A-Z]{1,4})?)\s+(.+)$/i)
+        if (code) { sku = code[1].trim(); if (!name) name = code[2].trim() }
+      }
+      if (!name && description) name = description.replace(/\b\d{1,4}\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/ig, '').trim() || description
       if (!name && !sku) continue
-      all.push({ name: name || sku, sku, qty: Math.max(0, Math.round(num(r.qty.join(' ')))), cost: num(r.cost.join(' ')) })
+      const termMatch = combined.match(/\b(\d{1,4})\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/i)
+      const qty = Math.max(0, Math.round(num(r.qty.join(' '))))
+      const cost = num(r.cost.join(' '))
+      all.push({ name: name || sku, sku, description, term_days: termMatch ? Number(termMatch[1]) : null, qty, cost, line_total: qty * cost })
     }
   }
 
