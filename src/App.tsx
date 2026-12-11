@@ -8,6 +8,7 @@ import Auth from './Auth'
 import VadeTakip from './VadeTakip'
 import { supabase } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
+import { Home, Package, ArrowLeftRight, FileText, CalendarDays, BarChart3, Settings as SettingsIcon, Bell, ChevronRight, Boxes, TrendingUp, Plus, Upload, Clock, AlertTriangle, Database } from 'lucide-react'
 
 type Product = { id: string; name: string; sku: string; wh: string; category: string; stock: number; cost: number; price: number; min: number; sold: number; rev: number }
 type Settings = { company: string; defaultWarehouse: string; warehouses: string[] }
@@ -185,6 +186,9 @@ function StockApp() {
     })))
   }
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))), [products])
+  const categoryBreakdown = useMemo(() => categories.map(category => ({ name: category, count: products.filter(p => p.category === category).length })).sort((a,b)=>b.count-a.count), [categories, products])
+  const healthyStockCount = products.filter(p => Number(p.stock) > Number(p.min)).length
+
   const filtered = useMemo(() => products.filter(p =>
     (!categoryFilter || p.category === categoryFilter) &&
     (!search || (p.name + ' ' + p.sku).toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR'))) &&
@@ -375,9 +379,9 @@ function StockApp() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0f1117] px-3 py-3 text-slate-100 sm:px-4">
+    <div className="min-h-screen bg-[#070c16] text-slate-100"><aside className="fixed bottom-0 left-0 top-0 z-20 hidden w-[225px] flex-col border-r border-slate-800 bg-[#080e19] px-3 py-5 md:flex"><div className="mb-8 px-2"><img src="/vektor-stock-logo.svg" alt="Vektör Stock" className="w-full object-contain"/></div><nav className="space-y-1">[[Home,"Ana Sayfa","dashboard"],[Package,"Ürün Yönetimi","products"],[ArrowLeftRight,"Stok Hareketleri","movements"],[FileText,"Fatura İşlemleri","invoice"],[CalendarDays,"Vade Takibi","due"],[BarChart3,"Raporlar","analytics"],[SettingsIcon,"Ayarlar","settings"]].map(([Icon,label,target]:any,i)=><a key={label} href={`#${target}`} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${i===0?"bg-blue-500/15 text-blue-200 ring-1 ring-blue-400/30":"text-slate-400 hover:bg-slate-800 hover:text-white"}`}><Icon size={19}/>{label}{[1,3,5].includes(i)&&<ChevronRight size={14} className="ml-auto"/>}</a>)</nav><div className="mt-auto rounded-xl border border-slate-800 bg-gradient-to-br from-[#14233a] to-[#0a101b] p-4"><b className="text-sm">Vektör Stock</b><p className="mt-1 text-xs text-slate-500">v2.0.0</p><p className="mt-3 flex items-center gap-2 text-xs text-emerald-400"><i className="h-2 w-2 rounded-full bg-emerald-400"/>Sistem aktif</p></div></aside><main className="min-h-screen px-3 py-4 text-slate-100 md:ml-[225px] sm:px-5 lg:px-7">
       <div className="mx-auto max-w-[1500px]">
-        <header className="mb-4 flex min-h-[68px] items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-gradient-to-r from-[#101827] via-[#0d1421] to-[#0b101a] px-3 py-2.5 shadow-[0_8px_30px_rgba(0,90,220,0.10)] sm:px-5">
+        <header className="sticky top-0 z-10 mb-5 flex min-h-[68px] items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-[#0b1321]/95 px-3 py-2.5 shadow-xl backdrop-blur sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <img src="/vektor-stock-logo.svg" alt="Vektör Stock" className="h-11 w-auto max-w-[190px] object-contain sm:h-[50px] sm:max-w-[220px]" />
             <div className="hidden border-l border-slate-700 pl-3 sm:block">
@@ -388,6 +392,14 @@ function StockApp() {
           <div className="flex shrink-0 items-center gap-3"><span role="status" className="max-w-[240px] text-right text-xs text-emerald-400">{message}</span><button className={buttonClass} onClick={() => { void supabase.auth.signOut() }}>Çıkış</button></div>
         </header>
 
+
+        <nav className="mb-4 flex gap-2 overflow-x-auto md:hidden">{[[Home,"Ana Sayfa","dashboard"],[Package,"Ürünler","products"],[FileText,"Fatura","invoice"],[ArrowLeftRight,"Hareketler","movements"],[CalendarDays,"Vade","due"]].map(([Icon,label,target]:any)=><a key={label} href={`#${target}`} className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-800 bg-[#101a2a] px-3 py-2 text-xs text-slate-300"><Icon size={15}/>{label}</a>)}</nav>
+        <section id="dashboard" className="relative mb-6 overflow-hidden rounded-2xl border border-blue-400/20 bg-gradient-to-r from-[#101d34] via-[#0d1b32] to-[#080f1c] px-6 py-8 shadow-[0_15px_50px_rgba(0,92,220,.12)] sm:px-8"><div className="absolute -right-4 -top-16 hidden text-[230px] font-black italic text-blue-400/10 lg:block">V</div><p className="mb-2 text-xs font-semibold tracking-[.25em] text-blue-300">VEKTÖR STOCK · YÖNETİM PANELİ</p><h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Hoş Geldiniz,</h1><p className="mt-2 text-sm text-slate-300 sm:text-base">Stok takibiniz için her şey hazır. İşlemlerinize başlayabilirsiniz.</p></section>
+        <section className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {[{label:"Toplam Ürün",value:products.length,Icon:Package,color:"blue"},{label:"Toplam Kategori",value:categories.length,Icon:Boxes,color:"violet"},{label:"Toplam Stok",value:summary.stock.toLocaleString("tr-TR"),Icon:Database,color:"emerald"},{label:"Kritik Stok",value:summary.critical,Icon:AlertTriangle,color:"amber"}].map(({label,value,Icon,color})=><div key={label} className={`rounded-2xl border p-4 sm:p-5 ${color==="blue"?"border-blue-400/20 bg-gradient-to-br from-blue-500/15 to-[#111b2d]":color==="violet"?"border-violet-400/20 bg-gradient-to-br from-violet-500/15 to-[#17152a]":color==="emerald"?"border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 to-[#10201f]":"border-amber-400/20 bg-gradient-to-br from-amber-500/10 to-[#211b1b]"}`}><div className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-slate-950/30 text-sky-300"><Icon size={24}/></div><div className="text-3xl font-bold text-white">{value}</div><div className="mt-1 text-sm text-slate-200">{label}</div><div className="mt-1 text-xs text-slate-500">Güncel veri tabanı kaydı</div></div>)}
+        </section>
+        <section className="mb-6"><h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><TrendingUp size={20} className="text-sky-400"/>Hızlı İşlemler</h2><div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><button onClick={()=>fileRef.current?.click()} className="flex items-center gap-3 rounded-xl border border-blue-400/30 bg-gradient-to-r from-blue-600 to-blue-500 p-4 text-left hover:brightness-110"><Upload size={25}/><span><b className="block text-sm">Fatura Yükle</b><small className="text-blue-100/80">PDF veya XML</small></span></button><button onClick={()=>document.querySelector<HTMLSummaryElement>('#invoice summary')?.click()} className="flex items-center gap-3 rounded-xl border border-slate-700 bg-gradient-to-r from-slate-800 to-slate-900 p-4 text-left"><Plus size={25}/><span><b className="block text-sm">Manuel Ürün Ekle</b><small className="text-slate-400">Stok'a ürün ekle</small></span></button><a href="#movements" className="flex items-center gap-3 rounded-xl border border-violet-400/30 bg-gradient-to-r from-violet-700/80 to-indigo-900/70 p-4"><ArrowLeftRight size={25}/><span><b className="block text-sm">Stok Hareketleri</b><small className="text-violet-100/70">Geçmişi görüntüle</small></span></a><a href="#analytics" className="flex items-center gap-3 rounded-xl border border-emerald-400/30 bg-gradient-to-r from-emerald-700/70 to-emerald-950/70 p-4"><BarChart3 size={25}/><span><b className="block text-sm">Raporlar</b><small className="text-emerald-100/70">Detaylı analiz</small></span></a></div></section>
+        <section id="analytics" className="mb-6 grid gap-4 xl:grid-cols-2"><div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-[#101a2b] to-[#0c1422] p-5"><h2 className="mb-4 flex items-center gap-2 font-semibold"><BarChart3 size={19} className="text-sky-400"/>Stok Özeti</h2><div className="flex flex-wrap items-center gap-6"><div className="grid h-32 w-32 place-items-center rounded-full" style={{background:`conic-gradient(#38a7ff ${products.length?healthyStockCount/products.length*100:0}%,#263449 0)`}}><div className="grid h-24 w-24 place-items-center rounded-full bg-[#101a2b] text-center"><div><b className="block text-2xl">{products.length}</b><small className="text-[10px] text-slate-400">Toplam Ürün</small></div></div></div><div className="min-w-[130px] flex-1 space-y-3 text-xs"><div className="flex justify-between"><span className="text-slate-300">Stok seviyesi uygun</span><b>{healthyStockCount}</b></div><div className="flex justify-between"><span className="text-slate-300">Kritik stok</span><b>{summary.critical}</b></div><div className="flex justify-between"><span className="text-slate-300">Kategori</span><b>{categories.length}</b></div></div></div><div className="mt-5 border-t border-slate-800 pt-4"><div className="mb-3 text-xs text-slate-400">Kategori dağılımı · ürün adedi</div>{categoryBreakdown.length?categoryBreakdown.slice(0,5).map(c=><div key={c.name} className="mb-2 grid grid-cols-[minmax(75px,1fr)_2fr_25px] items-center gap-2 text-xs"><span className="truncate text-slate-400">{c.name}</span><div className="h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-300" style={{width:`${c.count/Math.max(1,products.length)*100}%`}}/></div><b className="text-right">{c.count}</b></div>):<p className="text-xs text-slate-500">Grafik için henüz kategori verisi yok.</p>}</div></div><div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-[#101a2b] to-[#0c1422] p-5"><h2 className="mb-4 flex items-center gap-2 font-semibold"><Clock size={19} className="text-sky-400"/>Son İşlemler</h2>{movements.slice(0,4).length?movements.slice(0,4).map((m,i)=><div key={m.id} className="flex items-center gap-3 border-b border-slate-800 py-3 last:border-0"><span className="grid h-9 w-9 place-items-center rounded-full bg-blue-500/15 text-blue-300">{i===0?<Plus size={18}/>:<FileText size={17}/>}</span><div className="min-w-0 flex-1"><div className="truncate text-sm text-slate-200">{m.type}</div><div className="truncate text-xs text-slate-500">{m.name} · {m.qty} adet</div></div><time className="text-[10px] text-slate-500">{m.date}</time></div>):<p className="rounded-lg border border-dashed border-slate-700 p-5 text-center text-sm text-slate-500">Henüz işlem kaydı bulunmuyor.</p>}</div></section>
         <details className="mb-3 rounded-lg border border-slate-800 bg-[#111319]">
           <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Stok özeti · {products.length} ürün · {summary.stock} adet toplam stok</summary>
           <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-7">
@@ -401,7 +413,7 @@ function StockApp() {
           </div>
         </details>
 
-        <section className="mb-4 rounded-lg border border-slate-700 bg-[#111319] p-3">
+        <section id="invoice" className="mb-4 rounded-xl border border-slate-800 bg-[#101827] p-3">
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => fileRef.current?.click()} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Fatura / irsaliye yükle (PDF / XML / Excel)</button>
             <button onClick={syncArcelikCatalog} disabled={catalogSyncing} className={buttonClass}>{catalogSyncing ? 'Katalog taranıyor…' : 'Arçelik kataloğunu güncelle'}</button>
@@ -441,7 +453,7 @@ function StockApp() {
           <label className="flex items-center gap-2 px-1 text-sm text-slate-300"><input type="checkbox" checked={criticalOnly} onChange={e => setCriticalOnly(e.target.checked)} className="h-4 w-4 accent-indigo-500" />Sadece kritik stok</label>
         </section>
 
-        <section className="overflow-hidden rounded-lg border border-slate-700 bg-[#111319]">
+        <section id="products" className="overflow-hidden rounded-xl border border-slate-800 bg-[#101827]">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-slate-800/90 text-xs text-slate-400"><tr>{['Ürün','Kod','Depo','Stok','Geliş / Alış','Satış','Birim kâr','Kâr marjı','Satılan','Toplam satış','İşlem'].map(h => <th key={h} className="border-b border-slate-700 px-3 py-2.5 font-medium">{h}</th>)}</tr></thead>
@@ -490,18 +502,18 @@ function StockApp() {
           </div>
         </section>
 
-        <details className="mt-4 rounded-lg border border-slate-700 bg-[#111319]">
+        <details id="movements" className="mt-4 rounded-xl border border-slate-800 bg-[#101827]">
           <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Son stok hareketleri · {movements.length} kayıt</summary>
           <div className="overflow-hidden border-t border-slate-800">
             {movements.length === 0 ? <p className="p-4 text-sm text-slate-500">Henüz stok hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-800">{movements.slice(0, 8).map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><div><span className="text-slate-200">{m.name}</span><span className="ml-2 text-slate-500">{m.type}</span></div><div className="text-slate-400">{m.qty} adet · {m.date}</div></div>)}</div>}
           </div>
         </details>
-        <details className="mt-3 rounded-lg border border-slate-700 bg-[#111319]">
+        <details id="due" className="mt-3 rounded-xl border border-slate-800 bg-[#101827]">
           <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Vadeli ürün ve ödeme takibi</summary>
           <div className="p-3"><VadeTakip refreshKey={vadeRefresh} /></div>
         </details>
       </div>
-    </main>
+    </main></div>
   )
 }
 
