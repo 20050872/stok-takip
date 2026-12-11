@@ -208,13 +208,14 @@ function StockApp() {
     const resolvedSku = form.sku.trim().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR')
     let resolvedName = form.name.trim()
     let resolvedCategory = form.category.trim()
+    let resolvedPrice = Math.max(0, Number(form.price) || 0)
     if (form.sku.trim()) {
       const { data: catalogMatch } = await supabase.from('product_catalog')
         .select('product_name,category,sale_price,list_price').ilike('product_code', resolvedSku).limit(1).maybeSingle()
       if (catalogMatch) {
         if (!resolvedName || resolvedName === resolvedSku) resolvedName = catalogMatch.product_name
         if (!resolvedCategory) resolvedCategory = catalogMatch.category || ''
-        if (!(Number(form.price) > 0)) form.price = Number(catalogMatch.sale_price || catalogMatch.list_price || 0)
+        if (!(resolvedPrice > 0)) resolvedPrice = Number(catalogMatch.sale_price || catalogMatch.list_price || 0)
       }
     }
     if (!resolvedName && !resolvedSku) return note('Ürün kodu veya ürün adı gerekli.')
@@ -231,7 +232,7 @@ function StockApp() {
           p_items: [{
             name: resolvedName, sku: resolvedSku || null, category: resolvedCategory || null,
             wh: form.wh || settings.defaultWarehouse || 'Ana depo', qty, cost: Math.max(0, Number(form.cost) || 0),
-            price: Math.max(0, Number(form.price) || 0), min: Math.max(0, Number(form.min) || 0),
+            price: resolvedPrice, min: Math.max(0, Number(form.min) || 0),
             description: form.description.trim() || null, term_days: form.termDays ? Number(form.termDays) : null,
             line_total: qty * Math.max(0, Number(form.cost) || 0)
           }]
