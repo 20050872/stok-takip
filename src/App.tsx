@@ -546,25 +546,29 @@ export default function App() {
       if (!session?.user) { setWorkspaceReady(false); return }
       setWorkspaceReady(false)
       setWorkspaceError('')
-      const { data: membership, error } = await supabase
-        .from('memberships')
-        .select('org_id')
-        .eq('user_id', session.user.id)
-        .limit(1)
-        .maybeSingle()
-      if (cancelled) return
-      if (error) { setWorkspaceError('İşletme üyeliği kontrol edilemedi: ' + error.message); return }
-      if (membership) { setWorkspaceReady(true); return }
-      const pendingName = localStorage.getItem('vyt-pending-organization')
-      if (pendingName) {
-        const { error: createError } = await supabase.rpc('create_organization_for_current_user', { p_name: pendingName })
+      try {
+        const { data: membership, error } = await supabase
+          .from('memberships')
+          .select('org_id')
+          .eq('user_id', session.user.id)
+          .limit(1)
+          .maybeSingle()
         if (cancelled) return
-        if (createError) { setWorkspaceError('İşletme oluşturulamadı: ' + createError.message); return }
-        localStorage.removeItem('vyt-pending-organization')
-        setWorkspaceReady(true)
-        return
+        if (error) throw error
+        if (membership?.org_id) { setWorkspaceReady(true); return }
+        const pendingName = localStorage.getItem('vyt-pending-organization')
+        if (pendingName) {
+          const { error: createError } = await supabase.rpc('create_organization_for_current_user', { p_name: pendingName })
+          if (cancelled) return
+          if (createError) throw createError
+          localStorage.removeItem('vyt-pending-organization')
+          setWorkspaceReady(true)
+          return
+        }
+        setWorkspaceError('Bu hesap için işletme üyeliği bulunamadı. İşletme yöneticinizden davet isteyin veya yeni bir hesap oluşturun.')
+      } catch (error: any) {
+        if (!cancelled) setWorkspaceError('İşletme bağlantısı kurulamadı: ' + (error?.message || 'Ağ veya sunucu hatası'))
       }
-      setWorkspaceError('Bu hesap için işletme üyeliği bulunamadı. İşletme yöneticinizden davet isteyin veya yeni bir hesap oluşturun.')
     }
     checkWorkspace()
     return () => { cancelled = true }
