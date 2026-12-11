@@ -119,7 +119,7 @@ export function parseItems(pages) {
       if (!sku) {
         const code = combined.match(/\b(\d{4,6}[-\s]+[A-Z]{1,5}(?:[-\s]+[A-Z0-9]{1,4})?)\b/i)
         if (code) {
-          sku = code[1].replace(/[-_]+/g, ' ').replace(/\\s+/g, ' ').trim()
+          sku = code[1].replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
           if (!name) name = combined.replace(code[1], '').trim()
           else name = name.replace(code[1], '').trim()
         }
