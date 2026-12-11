@@ -21,7 +21,7 @@ export default function IrsaliyeReview({ irs, setIrs, rows, onApply }) {
         <tbody>{irs.items.map((it, i) => {
           const m = rows.find((r) => (it.sku && r.sku && r.sku.toLowerCase() === it.sku.toLowerCase()) || (it.name && r.name.trim().toLowerCase() === it.name.trim().toLowerCase()))
           return (<tr key={i}>
-            <td><input className={inp} value={it.name} onChange={(e) => setItem(i, 'name', e.target.value)} /></td>
+            <td><input className={inp} value={it.name} onChange={(e) => setItem(i, 'name', e.target.value)} />{it.catalog_matched && <div className="mt-1 text-[10px] text-emerald-600">Arçelik resmi kataloğundan tanındı</div>}</td>
             <td><input className={inp} value={it.sku || ''} onChange={(e) => setItem(i, 'sku', e.target.value)} /></td>
             <td><input className={inp} value={it.description || ''} onChange={(e) => setItem(i, 'description', e.target.value)} placeholder="Fatura açıklaması" /></td>
             <td><select className={inp} value={it.term_days || ''} onChange={(e) => setItem(i, 'term_days', e.target.value ? Number(e.target.value) : null)}><option value="">Yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></td>
