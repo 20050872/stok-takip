@@ -113,13 +113,42 @@ function StockApp() {
     setMovements(prev => [{ id: Date.now().toString() + Math.random(), name, type, qty, date: new Date().toLocaleString('tr-TR') }, ...prev].slice(0, 30))
   }
 
-  const addProduct = () => {
+  const addProduct = async () => {
     if (!form.name.trim()) return note('Ürün adı gerekli.')
-    const product: Product = { ...form, id: Date.now().toString(), wh: form.wh || settings.defaultWarehouse || 'Ana depo', sold: 0, rev: 0 }
+    const payload = {
+      name: form.name.trim(),
+      sku: form.sku.trim() || null,
+      category: form.category.trim() || null,
+      wh: form.wh || settings.defaultWarehouse || 'Ana depo',
+      stock: Math.max(0, Number(form.stock) || 0),
+      cost: Math.max(0, Number(form.cost) || 0),
+      price: Math.max(0, Number(form.price) || 0),
+      min: Math.max(0, Number(form.min) || 0)
+    }
+    const { data, error } = await supabase.from('products').insert(payload).select('id,name,sku,wh,category,stock,cost,price,min').single()
+    if (error || !data) {
+      console.error('Ürün Supabase kaydı başarısız:', error)
+      return note('Ürün kaydedilemedi: ' + (error?.message || 'Bilinmeyen hata'))
+    }
+    const product: Product = {
+      id: data.id, name: data.name, sku: data.sku || '', wh: data.wh || 'Ana depo',
+      category: data.category || '', stock: Number(data.stock) || 0, cost: Number(data.cost) || 0,
+      price: Number(data.price) || 0, min: Number(data.min) || 0, sold: 0, rev: 0
+    }
     setProducts(prev => [...prev, product])
-    addMovement(product.name, 'Ürün eklendi', product.stock)
+    if (product.stock > 0) {
+      const { error: movementError } = await supabase.from('stock_movements').insert({
+        product_id: product.id, type: 'acilis', qty: product.stock, org_id: (await supabase.from('products').select('org_id').eq('id', product.id).single()).data?.org_id
+      })
+      if (movementError) {
+        console.error('Açılış stok hareketi kaydedilemedi:', movementError)
+        note('Ürün kaydedildi ancak açılış hareketi kaydedilemedi.')
+      } else {
+        addMovement(product.name, 'Açılış', product.stock)
+      }
+    }
     setForm({ name: '', sku: '', category: '', wh: settings.defaultWarehouse || 'Ana depo', stock: 0, cost: 0, price: 0, min: 5 })
-    note('Ürün eklendi.')
+    note('Ürün buluta kaydedildi.')
   }
 
   const importFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -261,8 +290,16 @@ function StockApp() {
                       <td className="px-3 py-2.5">
                         <button className="text-rose-400 hover:text-rose-300" onClick={() => {
                           if (window.confirm(p.name + ' ürününü silmek istiyor musunuz?')) {
-                            setProducts(prev => prev.filter(x => x.id !== p.id))
-                            addMovement(p.name, 'Ürün silindi', p.stock)
+                            void (async () => {
+                              const { error } = await supabase.from('products').update({ is_active: false }).eq('id', p.id)
+                              if (error) {
+                                console.error('Ürün arşivlenemedi:', error)
+                                note('Ürün silinemedi: ' + error.message)
+                                return
+                              }
+                              setProducts(prev => prev.filter(x => x.id !== p.id))
+                              note('Ürün arşivlendi.')
+                            })()
                           }
                         }}>Sil</button>
                       </td>
