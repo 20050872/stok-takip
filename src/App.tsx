@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
-
+import IrsaliyeReview from './IrsaliyeReview.jsx'
 
 const tl = (n) => Number(n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
 const num = (n) => Number(n || 0)
@@ -166,13 +166,19 @@ function Stok({ session }) {
   }
   const edit = (r) => { setEditId(r.id); setForm({ name: r.name, sku: r.sku || '', category: r.category || '', wh: r.wh || 'Ana depo', stock: r.stock, cost: r.cost, price: r.price, min: r.min }); window.scrollTo(0, 0) }
 
-  const onFile = (e) => {
+    const onFile = (e) => {
     const f = e.target.files[0]; e.target.value = ''
     if (!f) return
     guard(async () => {
-      if (!f.name.toLowerCase().endsWith('.xml')) throw new Error('Şimdilik sadece e-irsaliye XML dosyası okunabiliyor. PDF/fotoğraf desteği sonraki adımda eklenecek.')
-      const r = parseUBL(await f.text())
-      if (!r.items.length) throw new Error('Dosyada ürün satırı bulunamadı')
+      const nm = f.name.toLowerCase()
+      let r
+      if (nm.endsWith('.xml')) r = parseUBL(await f.text())
+      else if (nm.endsWith('.pdf') || f.type === 'application/pdf') {
+        say('PDF okunuyor…')
+        const { readPdfIrsaliye } = await import('./lib/pdfIrsaliye.js')
+        r = await readPdfIrsaliye(f)
+      } else throw new Error('Desteklenen dosyalar: e-irsaliye XML veya PDF. Fotoğraf desteği sonraki adımda eklenecek.')
+      if (!r.items.length && !r.raw) throw new Error('Dosyada ürün satırı bulunamadı')
       setIrs(r)
     })
   }
@@ -210,8 +216,7 @@ function Stok({ session }) {
           <div className="col-span-2 flex gap-2 md:col-span-4 lg:col-span-8">
             <button className={btnP}>{editId ? 'Kaydet' : 'Ürün ekle'}</button>
             {editId && <button type="button" className={btn} onClick={() => { setEditId(null); setForm(EMPTY) }}>Vazgeç</button>}
-            <label className={btn + ' cursor-pointer'}>İrsaliye yükle (XML)<input type="file" accept=".xml,text/xml" className="hidden" onChange={onFile} /></label>
-            {editId && <span className="self-center text-xs text-gray-500">Stok adedi buradan değil, "Sat" / "+ Giriş" ile değişir.</span>}
+            <label className={btn + ' cursor-pointer'}>İrsaliye yükle (XML / PDF)<input type="file" accept=".xml,text/xml,.pdf,application/pdf" className="hidden" onChange={onFile} /></label>            {editId && <span className="self-center text-xs text-gray-500">Stok adedi buradan değil, "Sat" / "+ Giriş" ile değişir.</span>}
           </div>
         </form>)}
 
