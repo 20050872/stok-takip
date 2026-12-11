@@ -117,9 +117,9 @@ export function parseItems(pages) {
       let sku = r.sku.join(' ').replace(/\s+/g, ' ').trim()
       const combined = [name, description].filter(Boolean).join(' ').trim()
       if (!sku) {
-        const code = combined.match(/\b(\d{4,6}\s+[A-Z]{1,5}(?:\s+[A-Z0-9]{1,4})?)\b/i)
+        const code = combined.match(/\b(\d{4,6}[-\s]+[A-Z]{1,5}(?:[-\s]+[A-Z0-9]{1,4})?)\b/i)
         if (code) {
-          sku = code[1].trim()
+          sku = code[1].replace(/[-_]+/g, ' ').replace(/\\s+/g, ' ').trim()
           if (!name) name = combined.replace(code[1], '').trim()
           else name = name.replace(code[1], '').trim()
         }
@@ -145,12 +145,12 @@ export function parseItems(pages) {
 function parseOcrText(raw) {
   const lines = raw.split(/\r?\n/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const all = []
-  const codeRe = /\b\d{4,6}\s+[A-Z]{1,5}(?:\s+[A-Z0-9]{1,4})?\b/i
+  const codeRe = /\b\d{4,6}[-\s]+[A-Z]{1,5}(?:[-\s]+[A-Z0-9]{1,4})?\b/i
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const cm = line.match(codeRe)
     if (!cm) continue
-    const code = cm[0].toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim()
+    const code = cm[0].replace(/[-_]+/g, ' ').toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim()
     const context = [line, lines[i + 1] || '', lines[i + 2] || ''].join(' ')
     const tail = line.slice((cm.index || 0) + cm[0].length).replace(/^[|:–—-]\s*/, '').trim()
     const term = context.match(/\b(\\d{1,4})\s*(?:gün|gun)\s*(?:vadeli|vade)?\b/i)
