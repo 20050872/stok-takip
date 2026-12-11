@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx'
 // @ts-ignore - JavaScript modülü
 import IrsaliyeReview from './IrsaliyeReview.jsx'
 // @ts-ignore - JavaScript modülü
-import { readPdfIrsaliye } from './lib/pdfIrsaliye.js'
+import { readPdfIrsaliye, readXmlIrsaliye } from './lib/pdfIrsaliye.js'
 import Auth from './Auth'
 import VadeTakip from './VadeTakip'
 import { supabase } from './lib/supabase'
@@ -246,7 +246,27 @@ function StockApp() {
       return
     }
     if (file.name.toLowerCase().endsWith('.xml')) {
-      note('XML dosyaları için XML içe aktarma henüz bağlanmadı.')
+      note('e-Fatura / e-İrsaliye XML okunuyor…')
+      try {
+        const result = await readXmlIrsaliye(file)
+        const codes = Array.from(new Set((result.items || []).map((it: any) => String(it.sku || '').trim()).filter(Boolean)))
+        if (codes.length) {
+          const { data: matches, error: catalogError } = await supabase.from('product_catalog')
+            .select('product_code,product_name,category,product_url').in('product_code', codes)
+          if (!catalogError) {
+            const map = new Map((matches || []).map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
+            result.items = result.items.map((it: any) => {
+              const match = map.get(String(it.sku || '').replace(/\\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
+              return match ? { ...it, name: match.product_name, category: match.category || '', catalog_matched: true, catalog_url: match.product_url } : it
+            })
+          }
+        }
+        setIrs({ ...result, fileName: file.name })
+        note(result.items.length + ' XML ürün satırı kontrol için hazır.')
+      } catch (error: any) {
+        console.error('XML irsaliye okuma hatası:', error)
+        note(error?.message || 'XML dosyası okunamadı.')
+      }
       return
     }
     try {
@@ -327,11 +347,11 @@ function StockApp() {
 
         <section className="mb-4 rounded-lg border border-slate-700 bg-[#111319] p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => fileRef.current?.click()} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Fatura / irsaliye yükle</button>
+            <button onClick={() => fileRef.current?.click()} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Fatura / irsaliye yükle (PDF / XML / Excel)</button>
             <button onClick={syncArcelikCatalog} disabled={catalogSyncing} className={buttonClass}>{catalogSyncing ? 'Katalog taranıyor…' : 'Arçelik kataloğunu güncelle'}</button>
             <button onClick={exportExcel} className={buttonClass}>Excel dışa aktar</button>
             <span className="ml-auto text-xs text-slate-500">Arçelik ürün kataloğu: {catalogCount.toLocaleString('tr-TR')} model</span>
-            <input ref={fileRef} type="file" accept=".pdf,.xlsx,.xls,.csv" className="hidden" onChange={importFile} />
+            <input ref={fileRef} type="file" accept=".pdf,.xml,.xlsx,.xls,.csv" className="hidden" onChange={importFile} />
           </div>
           <details className="mt-3 border-t border-slate-800 pt-3">
             <summary className="cursor-pointer text-sm font-medium text-slate-300">Manuel ürün girişi / ürün kartı oluştur</summary>
