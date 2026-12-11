@@ -242,7 +242,7 @@ function StockApp() {
         const { error } = await supabase.from('products').insert({
           name: resolvedName, sku: form.sku.trim() || null, category: resolvedCategory || null,
           wh: form.wh || settings.defaultWarehouse || 'Ana depo', stock: 0,
-          cost: Math.max(0, Number(form.cost) || 0), price: Math.max(0, Number(form.price) || 0),
+          cost: Math.max(0, Number(form.cost) || 0), price: resolvedPrice,
           min: Math.max(0, Number(form.min) || 0)
         })
         if (error) throw error
@@ -292,12 +292,12 @@ function StockApp() {
         const codes = Array.from(new Set((result.items || []).map((it: any) => String(it.sku || '').trim()).filter(Boolean)))
         if (codes.length) {
           const { data: matches, error: catalogError } = await supabase.from('product_catalog')
-            .select('product_code,product_name,category,product_url').in('product_code', codes)
+            .select('product_code,product_name,category,product_url,sale_price,list_price').in('product_code', codes)
           if (!catalogError) {
             const map = new Map((matches || []).map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
             result.items = result.items.map((it: any) => {
               const match = map.get(String(it.sku || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
-              return match ? { ...it, name: match.product_name, category: match.category || '', catalog_matched: true, catalog_url: match.product_url } : it
+              return match ? { ...it, name: match.product_name, category: match.category || '', price: Number(match.sale_price || match.list_price || it.price || 0), catalog_matched: true, catalog_url: match.product_url } : it
             })
           }
         }
