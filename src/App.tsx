@@ -188,12 +188,35 @@ export default function App() {
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-800/90 text-xs text-slate-400"><tr>{['Ürün','Kod','Depo','Stok','Alış','Satış','Satılan','Toplam satış','İşlem'].map(h => <th key={h} className="border-b border-slate-700 px-3 py-2.5 font-medium">{h}</th>)}</tr></thead>
               <tbody>
-                {filtered.length === 0 ? <tr><td colSpan={9} className="h-20 text-center text-slate-500">Henüz ürün yok. Yukarıdaki formdan ekleyin.</td> : filtered.map(p => <tr key={p.id} className="border-b border-slate-800 last:border-0 hover:bg-slate-800/30">
-                  <td className="px-3 py-2.5">{p.name}{p.stock <= p.min && <span className="ml-2 rounded bg-rose-500/15 px-1.5 py-0.5 text-xs text-rose-300">Kritik</span>}</td>
-                  <td className="px-3 py-2.5 text-slate-400">{p.sku || '—'}</td><td className="px-3 py-2.5 text-slate-400">{p.wh}</td>
-                  <td className="px-3 py-2.5 font-medium">{p.stock}</td><td className="px-3 py-2.5">{money(p.cost)}</td><td className="px-3 py-2.5">{money(p.price)}</td><td className="px-3 py-2.5">{p.sold}</td><td className="px-3 py-2.5">{money(p.rev)}</td>
-                  <td className="px-3 py-2.5"><button className="text-rose-400 hover:text-rose-300" onClick={() => { if (window.confirm(p.name + ' ürününü silmek istiyor musunuz?')) { setProducts(prev => prev.filter(x => x.id !== p.id)); addMovement(p.name, 'Ürün silindi', p.stock) } }}>Sil</button></td>
-                </tr>)}
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="h-20 text-center text-slate-500">Henüz ürün yok. Yukarıdaki formdan ekleyin.</td>
+                  </tr>
+                ) : (
+                  filtered.map((p) => (
+                    <tr key={p.id} className="border-b border-slate-800 last:border-0 hover:bg-slate-800/30">
+                      <td className="px-3 py-2.5">
+                        {p.name}
+                        {Number(p.stock) <= Number(p.min) && <span className="ml-2 rounded bg-rose-500/15 px-1.5 py-0.5 text-xs text-rose-300">Kritik</span>}
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-400">{p.sku || '—'}</td>
+                      <td className="px-3 py-2.5 text-slate-400">{p.wh}</td>
+                      <td className="px-3 py-2.5 font-medium">{p.stock}</td>
+                      <td className="px-3 py-2.5">{money(p.cost)}</td>
+                      <td className="px-3 py-2.5">{money(p.price)}</td>
+                      <td className="px-3 py-2.5">{p.sold}</td>
+                      <td className="px-3 py-2.5">{money(p.rev)}</td>
+                      <td className="px-3 py-2.5">
+                        <button className="text-rose-400 hover:text-rose-300" onClick={() => {
+                          if (window.confirm(p.name + ' ürününü silmek istiyor musunuz?')) {
+                            setProducts(prev => prev.filter(x => x.id !== p.id))
+                            addMovement(p.name, 'Ürün silindi', p.stock)
+                          }
+                        }}>Sil</button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
