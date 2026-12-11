@@ -375,7 +375,7 @@ function StockApp() {
               </div>
             </div>
           </details>
-        </section>>
+        </section>
 
         {irs && <div className="mb-4 rounded-lg border border-indigo-500/60 bg-[#111319] p-3"><IrsaliyeReview irs={irs} setIrs={setIrs} rows={products} onApply={applyIrsaliye} /></div>}
 
