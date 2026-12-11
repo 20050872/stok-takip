@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx'
 import IrsaliyeReview from './IrsaliyeReview.jsx'
 // @ts-ignore - JavaScript modülü
 import { readPdfIrsaliye } from './lib/pdfIrsaliye.js'
-import Auth from './Auth'
+import Auth from './Auth'\nimport VadeTakip from './VadeTakip'
 import { supabase } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
 
@@ -25,7 +25,7 @@ function StockApp() {
   const [categoryFilter, setCategoryFilter] = useState('')
   const [criticalOnly, setCriticalOnly] = useState(false)
   const [message, setMessage] = useState('')
-  const [form, setForm] = useState({ name: '', sku: '', category: '', wh: 'Ana depo', stock: 0, cost: 0, price: 0, min: 5 })
+  const [form, setForm] = useState({ name: '', sku: '', category: '', wh: 'Ana depo', stock: 0, cost: 0, price: 0, min: 5, description: '', termDays: '' })\n  const [vadeRefresh, setVadeRefresh] = useState(0)
   const [irs, setIrs] = useState<any>(null)
   const [movements, setMovements] = useState<Movement[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
@@ -92,7 +92,25 @@ function StockApp() {
   useEffect(() => { if (dataLoaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) }, [settings, dataLoaded])
   useEffect(() => { if (dataLoaded) localStorage.setItem(MOVEMENTS_KEY, JSON.stringify(movements)) }, [movements, dataLoaded])
 
-  const note = (value: string) => { setMessage(value); window.setTimeout(() => setMessage(''), 3000) }
+  const note = (value: string) => { setMessage(value); window.setTimeout(() => setMessage(''), 5000) }
+  const refreshInventory = async () => {
+    const { data: productRows, error: productError } = await supabase.from('products')
+      .select('id,name,sku,wh,category,stock,cost,price,min').eq('is_active', true).order('created_at', { ascending: true })
+    if (productError) throw productError
+    setProducts((productRows || []).map((p: any) => ({
+      id: p.id, name: p.name, sku: p.sku || '', wh: p.wh || 'Ana depo', category: p.category || '',
+      stock: Number(p.stock) || 0, cost: Number(p.cost) || 0, price: Number(p.price) || 0,
+      min: Number(p.min) || 0, sold: 0, rev: 0
+    })))
+    const { data: movementRows, error: movementError } = await supabase.from('stock_movements')
+      .select('id,type,qty,note,created_at,products(name)').order('created_at', { ascending: false }).limit(30)
+    if (movementError) throw movementError
+    const labels: Record<string, string> = { acilis: 'Açılış', satis: 'Satış', giris: 'Stok girişi', irsaliye: 'İrsaliye girişi', duzeltme: 'Stok düzeltme' }
+    setMovements((movementRows || []).map((m: any) => ({
+      id: m.id, name: m.products?.name || m.note || 'Ürün', type: labels[m.type] || m.type,
+      qty: Number(m.qty) || 0, date: new Date(m.created_at).toLocaleString('tr-TR')
+    })))
+  }
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))), [products])
   const filtered = useMemo(() => products.filter(p =>
     (!categoryFilter || p.category === categoryFilter) &&
@@ -115,40 +133,41 @@ function StockApp() {
 
   const addProduct = async () => {
     if (!form.name.trim()) return note('Ürün adı gerekli.')
-    const payload = {
-      name: form.name.trim(),
-      sku: form.sku.trim() || null,
-      category: form.category.trim() || null,
-      wh: form.wh || settings.defaultWarehouse || 'Ana depo',
-      stock: Math.max(0, Number(form.stock) || 0),
-      cost: Math.max(0, Number(form.cost) || 0),
-      price: Math.max(0, Number(form.price) || 0),
-      min: Math.max(0, Number(form.min) || 0)
-    }
-    const { data, error } = await supabase.from('products').insert(payload).select('id,org_id,name,sku,wh,category,stock,cost,price,min').single()
-    if (error || !data) {
-      console.error('Ürün Supabase kaydı başarısız:', error)
-      return note('Ürün kaydedilemedi: ' + (error?.message || 'Bilinmeyen hata'))
-    }
-    const product: Product = {
-      id: data.id, name: data.name, sku: data.sku || '', wh: data.wh || 'Ana depo',
-      category: data.category || '', stock: Number(data.stock) || 0, cost: Number(data.cost) || 0,
-      price: Number(data.price) || 0, min: Number(data.min) || 0, sold: 0, rev: 0
-    }
-    setProducts(prev => [...prev, product])
-    if (product.stock > 0) {
-      const { error: movementError } = await supabase.from('stock_movements').insert({
-        product_id: product.id, type: 'acilis', qty: product.stock, org_id: data.org_id
-      })
-      if (movementError) {
-        console.error('Açılış stok hareketi kaydedilemedi:', movementError)
-        note('Ürün kaydedildi ancak açılış hareketi kaydedilemedi.')
+    const qty = Math.max(0, Number(form.stock) || 0)
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+    try {
+      if (qty > 0) {
+        const { error } = await supabase.rpc('process_delivery_note', {
+          p_supplier: 'Manuel ürün girişi',
+          p_note_no: 'ELLE-' + Date.now(),
+          p_note_date: today,
+          p_source: 'elle',
+          p_items: [{
+            name: form.name.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
+            wh: form.wh || settings.defaultWarehouse || 'Ana depo', qty, cost: Math.max(0, Number(form.cost) || 0),
+            price: Math.max(0, Number(form.price) || 0), min: Math.max(0, Number(form.min) || 0),
+            description: form.description.trim() || null, term_days: form.termDays ? Number(form.termDays) : null,
+            line_total: qty * Math.max(0, Number(form.cost) || 0)
+          }]
+        })
+        if (error) throw error
       } else {
-        addMovement(product.name, 'Açılış', product.stock)
+        const { error } = await supabase.from('products').insert({
+          name: form.name.trim(), sku: form.sku.trim() || null, category: form.category.trim() || null,
+          wh: form.wh || settings.defaultWarehouse || 'Ana depo', stock: 0,
+          cost: Math.max(0, Number(form.cost) || 0), price: Math.max(0, Number(form.price) || 0),
+          min: Math.max(0, Number(form.min) || 0)
+        })
+        if (error) throw error
       }
+      await refreshInventory()
+      setVadeRefresh(v => v + 1)
+      setForm({ name: '', sku: '', category: '', wh: settings.defaultWarehouse || 'Ana depo', stock: 0, cost: 0, price: 0, min: 5, description: '', termDays: '' })
+      note(qty > 0 ? 'Ürün stoğa eklendi; vade ve giriş kaydı buluta kaydedildi.' : 'Ürün kartı buluta kaydedildi.')
+    } catch (error: any) {
+      console.error('Manuel ürün girişi başarısız:', error)
+      note('Ürün kaydedilemedi: ' + (error?.message || 'Bilinmeyen hata'))
     }
-    setForm({ name: '', sku: '', category: '', wh: settings.defaultWarehouse || 'Ana depo', stock: 0, cost: 0, price: 0, min: 5 })
-    note('Ürün buluta kaydedildi.')
   }
 
   const importFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -186,28 +205,34 @@ function StockApp() {
     } catch (error) { console.error(error); note('Dosya okunamadı.') }
   }
 
-  const applyIrsaliye = () => {
+  const applyIrsaliye = async () => {
     if (!irs?.items?.length) return note('Stoğa aktarılacak ürün satırı yok.')
     const valid = irs.items.filter((it: any) => it.name?.trim() && Number(it.qty) > 0)
     if (!valid.length) return note('Ürün adı ve sıfırdan büyük adet girilmelidir.')
-    valid.forEach((item: any) => addMovement(String(item.name).trim(), 'İrsaliye girişi', Number(item.qty)))
-    setProducts(prev => {
-      const next = [...prev]
-      for (const item of valid) {
-        const sku = String(item.sku || '').trim().toLocaleLowerCase('tr-TR')
-        const name = String(item.name || '').trim().toLocaleLowerCase('tr-TR')
-        const index = next.findIndex(p => (sku && p.sku && p.sku.trim().toLocaleLowerCase('tr-TR') === sku) || (!sku && name && p.name.trim().toLocaleLowerCase('tr-TR') === name))
-        if (index >= 0) {
-          const current = next[index]
-          next[index] = { ...current, stock: Number(current.stock || 0) + Number(item.qty), cost: Number(item.cost) > 0 ? Number(item.cost) : current.cost }
-        } else {
-          next.push({ id: Date.now().toString() + Math.random(), name: String(item.name).trim(), sku: String(item.sku || '').trim(), wh: settings.defaultWarehouse || 'Ana depo', category: '', stock: Number(item.qty), cost: Number(item.cost) || 0, price: 0, min: 5, sold: 0, rev: 0 })
-        }
-      }
-      return next
-    })
-    setIrs(null)
-    note(valid.length + ' irsaliye satırı stoğa işlendi.')
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+    try {
+      const { data, error } = await supabase.rpc('process_delivery_note', {
+        p_supplier: irs.meta?.supplier || null,
+        p_note_no: irs.meta?.noteNo || null,
+        p_note_date: irs.meta?.date || today,
+        p_source: 'pdf',
+        p_items: valid.map((item: any) => ({
+          name: String(item.name).trim(), sku: String(item.sku || '').trim() || null,
+          description: String(item.description || '').trim() || null,
+          qty: Number(item.qty), cost: Number(item.cost) || 0,
+          term_days: item.term_days ? Number(item.term_days) : null,
+          line_total: Number(item.line_total) || Number(item.cost || 0) * Number(item.qty)
+        }))
+      })
+      if (error) throw error
+      await refreshInventory()
+      setVadeRefresh(v => v + 1)
+      setIrs(null)
+      note((data?.processed_lines || valid.length) + ' fatura satırı stoğa işlendi. Mevcut ürün stokları artırıldı.')
+    } catch (error: any) {
+      console.error('Fatura stoğa işlenemedi:', error)
+      note('Fatura kaydedilemedi: ' + (error?.message || 'Bilinmeyen hata'))
+    }
   }
 
   const exportExcel = () => {
