@@ -125,7 +125,7 @@ function StockApp() {
       price: Math.max(0, Number(form.price) || 0),
       min: Math.max(0, Number(form.min) || 0)
     }
-    const { data, error } = await supabase.from('products').insert(payload).select('id,name,sku,wh,category,stock,cost,price,min').single()
+    const { data, error } = await supabase.from('products').insert(payload).select('id,org_id,name,sku,wh,category,stock,cost,price,min').single()
     if (error || !data) {
       console.error('Ürün Supabase kaydı başarısız:', error)
       return note('Ürün kaydedilemedi: ' + (error?.message || 'Bilinmeyen hata'))
@@ -138,7 +138,7 @@ function StockApp() {
     setProducts(prev => [...prev, product])
     if (product.stock > 0) {
       const { error: movementError } = await supabase.from('stock_movements').insert({
-        product_id: product.id, type: 'acilis', qty: product.stock, org_id: (await supabase.from('products').select('org_id').eq('id', product.id).single()).data?.org_id
+        product_id: product.id, type: 'acilis', qty: product.stock, org_id: data.org_id
       })
       if (movementError) {
         console.error('Açılış stok hareketi kaydedilemedi:', movementError)
