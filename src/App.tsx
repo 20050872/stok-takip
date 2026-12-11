@@ -131,6 +131,7 @@ function StockApp() {
         .select('id', { count: 'exact', head: true })
       if (countError) throw countError
       setCatalogCount(count || records.length)
+      if (records.length) localStorage.setItem('vyt-arcelik-catalog-sync-at', String(Date.now()))
       note(records.length
         ? 'Arçelik kataloğu güncellendi. ' + records.length + ' ürün kodu işlendi.'
         : 'Resmi katalog sayfalarında yeni ürün kodu bulunamadı. Mevcut katalog korunuyor.')
@@ -139,6 +140,13 @@ function StockApp() {
       note('Katalog güncellenemedi: ' + (error?.message || 'Bilinmeyen hata'))
     } finally { setCatalogSyncing(false) }
   }
+  useEffect(() => {
+    if (!dataLoaded) return
+    const lastSync = Number(localStorage.getItem('vyt-arcelik-catalog-sync-at') || 0)
+    const week = 7 * 24 * 60 * 60 * 1000
+    if (!lastSync || Date.now() - lastSync > week) void syncArcelikCatalog()
+  }, [dataLoaded])
+
   const refreshInventory = async () => {
     const { data: productRows, error: productError } = await supabase.from('products')
       .select('id,name,sku,wh,category,stock,cost,price,min').eq('is_active', true).order('created_at', { ascending: true })
