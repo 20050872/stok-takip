@@ -215,25 +215,7 @@ function Stok({ session }) {
           </div>
         </form>)}
 
-      {irs && (
-        <div className="mb-4 rounded-lg border border-indigo-300 p-3">
-          <h3 className="mb-1 font-medium">İrsaliye kontrolü</h3>
-          <p className="mb-2 text-sm text-gray-500">{irs.meta.supplier || 'Tedarikçi bilinmiyor'} · No: {irs.meta.noteNo || '-'} · Tarih: {irs.meta.date || '-'}. Satırları kontrol edin, sonra stoğa işleyin.</p>
-          <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-sm">
-            <thead><tr className="text-left text-xs text-gray-500"><th>Ürün</th><th>Kod</th><th>Adet</th><th>Birim alış</th><th>Durum</th><th></th></tr></thead>
-            <tbody>{irs.items.map((it, i) => {
-              const m = rows.find((r) => (it.sku && r.sku && r.sku.toLowerCase() === it.sku.toLowerCase()) || (it.name && r.name.trim().toLowerCase() === it.name.trim().toLowerCase()))
-              return (<tr key={i}>
-                <td><input className={inp} value={it.name} onChange={(e) => setItem(i, 'name', e.target.value)} /></td>
-                <td><input className={inp} value={it.sku} onChange={(e) => setItem(i, 'sku', e.target.value)} /></td>
-                <td><input className={inp + ' w-20'} type="number" min="0" value={it.qty} onChange={(e) => setItem(i, 'qty', Math.max(0, parseInt(e.target.value) || 0))} /></td>
-                <td><input className={inp + ' w-24'} type="number" min="0" step="0.01" value={it.cost} onChange={(e) => setItem(i, 'cost', parseFloat(e.target.value) || 0)} /></td>
-                <td className="px-2">{m ? `Mevcut: ${m.stock} → ${num(m.stock) + it.qty}` : 'Yeni ürün olarak eklenecek'}</td>
-                <td><button className={btn} onClick={() => setIrs({ ...irs, items: irs.items.filter((_, j) => j !== i) })}>Çıkar</button></td>
-              </tr>)
-            })}</tbody></table></div>
-          <div className="mt-3 flex gap-2"><button className={btnP} onClick={applyIrs}>Stoğa işle</button><button className={btn} onClick={() => setIrs(null)}>İptal</button></div>
-        </div>)}
+           {irs && <IrsaliyeReview irs={irs} setIrs={setIrs} rows={rows} onApply={applyIrs} />}
 
       <div className="mb-2 flex flex-wrap gap-2">
         <input className={inp + ' max-w-xs'} placeholder="Ürün ara (ad veya kod)" value={q} onChange={(e) => setQ(e.target.value)} />
