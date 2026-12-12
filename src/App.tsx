@@ -381,6 +381,7 @@ function StockApp() {
   }
 
   return (
+    <>
         <nav aria-label="Ana menü" className="mb-4 flex gap-2 overflow-x-auto md:hidden">{[[Home,"Ana Sayfa","dashboard"],[Package,"Ürünler","products"],[FileText,"Fatura","invoice"],[ArrowLeftRight,"Hareketler","movements"],[CalendarDays,"Vade","due"],[BarChart3,"Raporlar","analytics"]].map(([Icon,label,target]:any)=><button key={label} onClick={()=>setActiveSection(target)} className={"flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs " + (activeSection===target ? "border-blue-400/50 bg-blue-500/20 text-blue-200" : "border-slate-800 bg-[#101a2a] text-slate-300")}><Icon size={15}/>{label}</button>)}</nav>
       <div className="mx-auto max-w-[1500px]">
         <header className="sticky top-0 z-10 mb-5 flex min-h-[68px] items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-[#0b1321]/95 px-3 py-2.5 shadow-xl backdrop-blur sm:px-5">
@@ -512,6 +513,7 @@ function StockApp() {
         </details>
       </div>
     </main></div>
+    </>
   )
 }
 
