@@ -7,6 +7,7 @@ import { readPdfIrsaliye, readXmlIrsaliye } from './lib/pdfIrsaliye.js'
 import Auth from './Auth'
 import VadeTakip from './VadeTakip'
 import { supabase } from './lib/supabase'
+import { findExistingProduct } from './lib/productMatch'
 import type { Session } from '@supabase/supabase-js'
 import { Home, Package, ArrowLeftRight, FileText, CalendarDays, BarChart3, Settings as SettingsIcon, Bell, ChevronRight, Boxes, TrendingUp, Plus, Upload, Clock, AlertTriangle, Database } from 'lucide-react'
 
@@ -36,6 +37,15 @@ function StockApp() {
   const [irs, setIrs] = useState<any>(null)
   const [movements, setMovements] = useState<Movement[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
+  const navItems = [
+    { id: 'dashboard', label: 'Genel Bakış', Icon: Home },
+    { id: 'products', label: 'STOKTAKİ ÜRÜNLER', Icon: Package },
+    { id: 'manual', label: 'Manuel Ürün Ekle', Icon: Plus },
+    { id: 'invoice', label: 'PDF / XML İrsaliye', Icon: FileText },
+    { id: 'movements', label: 'Stok Hareketleri', Icon: ArrowLeftRight },
+    { id: 'due', label: 'Vade Takibi', Icon: CalendarDays },
+    { id: 'analytics', label: 'Raporlar', Icon: BarChart3 }
+  ]
 
   useEffect(() => {
     let cancelled = false
@@ -227,6 +237,7 @@ function StockApp() {
     if (!resolvedName && !resolvedSku) return note('Ürün kodu veya ürün adı gerekli.')
     if (!resolvedName) resolvedName = resolvedSku
     const qty = Math.max(0, Number(form.stock) || 0)
+    const existingProduct = findExistingProduct({ sku: resolvedSku, name: resolvedName }, products)
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
     try {
       if (qty > 0) {
@@ -236,7 +247,7 @@ function StockApp() {
           p_note_date: today,
           p_source: 'elle',
           p_items: [{
-            name: resolvedName, sku: resolvedSku || null, category: resolvedCategory || null,
+            name: existingProduct?.name || resolvedName, sku: resolvedSku || null, product_id: existingProduct?.id || null, category: resolvedCategory || existingProduct?.category || null,
             wh: form.wh || settings.defaultWarehouse || 'Ana depo', qty, cost: Math.max(0, Number(form.cost) || 0),
             price: resolvedPrice, min: Math.max(0, Number(form.min) || 0),
             description: form.description.trim() || null, term_days: form.termDays ? Number(form.termDays) : null,
@@ -244,6 +255,9 @@ function StockApp() {
           }]
         })
         if (error) throw error
+      } else if (existingProduct) {
+        note('Bu ürün zaten stokta kayıtlı. Mevcut kartı kullanmak için miktar girerek stok ekleyebilirsiniz.')
+        return
       } else {
         const { error } = await supabase.from('products').insert({
           name: resolvedName, sku: form.sku.trim() || null, category: resolvedCategory || null,
@@ -281,7 +295,17 @@ function StockApp() {
         const catalogMap = new Map(catalogRows.map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
         result.items = (result.items || []).map((it: any) => {
           const match = catalogMap.get(String(it.sku || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
-          return match ? { ...it, name: match.product_name, category: match.category || '', price: Number(match.sale_price || match.list_price || it.price || 0), catalog_matched: true, catalog_url: match.product_url } : it
+          const existing = findExistingProduct(it, products)
+          return {
+            ...it,
+            product_id: existing?.id || it.product_id || null,
+            name: existing?.name || (match ? match.product_name : it.name),
+            category: existing?.category || match?.category || it.category || '',
+            price: Number(match?.sale_price || match?.list_price || it.price || 0),
+            catalog_matched: Boolean(match),
+            catalog_url: match?.product_url || null,
+            matched_existing: Boolean(existing)
+          }
         })
         setIrs({ ...result, fileName: file.name })
         note(result.items?.length ? result.items.length + ' ürün satırı kontrol için hazır.' : 'PDF okundu, ürün satırı bulunamadı.')
@@ -303,7 +327,17 @@ function StockApp() {
             const map = new Map((matches || []).map((p: any) => [p.product_code.toLocaleUpperCase('tr-TR'), p]))
             result.items = result.items.map((it: any) => {
               const match = map.get(String(it.sku || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR'))
-              return match ? { ...it, name: match.product_name, category: match.category || '', price: Number(match.sale_price || match.list_price || it.price || 0), catalog_matched: true, catalog_url: match.product_url } : it
+              const existing = findExistingProduct(it, products)
+              return {
+                ...it,
+                product_id: existing?.id || it.product_id || null,
+                name: existing?.name || (match ? match.product_name : it.name),
+                category: existing?.category || match?.category || it.category || '',
+                price: Number(match?.sale_price || match?.list_price || it.price || 0),
+                catalog_matched: Boolean(match),
+                catalog_url: match?.product_url || null,
+                matched_existing: Boolean(existing)
+              }
             })
           }
         }
@@ -340,9 +374,10 @@ function StockApp() {
         p_supplier: irs.meta?.supplier || null,
         p_note_no: irs.meta?.noteNo || null,
         p_note_date: irs.meta?.date || today,
-        p_source: 'pdf',
+        p_source: irs.xmlUsed ? 'xml' : irs.ocrUsed ? 'pdf_ocr' : 'pdf',
         p_items: valid.map((item: any) => ({
           name: String(item.name || item.sku).trim(), sku: String(item.sku || '').trim() || null,
+          product_id: item.product_id || null,
           category: String(item.category || '').trim() || null,
           description: String(item.description || '').trim() || null,
           qty: Number(item.qty), cost: Number(item.cost) || 0,
@@ -381,26 +416,38 @@ function StockApp() {
   }
 
   return (
-    <>
-        <nav aria-label="Ana menü" className="sticky top-[68px] z-20 mb-4 flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-[#0b1321]/95 p-2 shadow-lg backdrop-blur">
-          {[
-            { id: 'dashboard', label: 'Ana Sayfa' },
-            { id: 'products', label: 'Ürün Yönetimi' },
-            { id: 'invoice', label: 'Fatura İşlemleri' },
-            { id: 'movements', label: 'Stok Hareketleri' },
-            { id: 'due', label: 'Vade Takibi' },
-            { id: 'analytics', label: 'Raporlar' }
-          ].map(item => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={activeSection === item.id ? 'page' : undefined}
-              onClick={() => setActiveSection(item.id)}
-              className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-medium transition ${activeSection === item.id ? 'border-sky-400/60 bg-sky-500/15 text-sky-200 shadow-inner' : 'border-slate-800 bg-[#101a2a] text-slate-300 hover:border-slate-600 hover:bg-slate-800'}`}
-            >{item.label}</button>
+    <div className="min-h-screen bg-[#080f1b] text-slate-100">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[236px] flex-col border-r border-slate-800 bg-[#0b1321] px-4 py-5 shadow-2xl lg:flex">
+        <div className="mb-8 flex items-center gap-3 border-b border-slate-800 pb-5">
+          <div className="grid h-11 w-11 place-items-center rounded-xl border border-sky-400/40 bg-gradient-to-br from-slate-700 to-slate-950 text-xl font-black text-sky-300 shadow-lg">V</div>
+          <div><p className="text-sm font-bold tracking-[.16em] text-white">VEKTÖR STOCK</p><p className="mt-1 text-[10px] tracking-[.2em] text-slate-500">STOK YÖNETİMİ</p></div>
+        </div>
+        <p className="mb-3 px-2 text-[10px] font-semibold tracking-[.2em] text-slate-500">ÇALIŞMA ALANI</p>
+        <nav aria-label="Ana menü" className="flex flex-1 flex-col gap-1">
+          {navItems.map(({ id, label, Icon }) => (
+            <button key={id} type="button" aria-current={activeSection === id ? 'page' : undefined}
+              onClick={() => setActiveSection(id)}
+              className={`flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-left text-xs font-medium transition ${activeSection === id ? 'border-sky-400/30 bg-sky-500/15 text-sky-200 shadow-inner' : 'border-transparent text-slate-400 hover:border-slate-700 hover:bg-slate-800/80 hover:text-white'}`}>
+              <Icon size={17} /> <span>{label}</span>
+            </button>
           ))}
         </nav>
-      <div className="mx-auto max-w-[1500px]">
+        <div className="mt-5 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+          <p className="text-[10px] font-semibold tracking-wider text-slate-500">VEKTÖR YAZILIM & TASARIM</p>
+          <p className="mt-1 text-[10px] text-slate-600">Stok ve depo kontrol paneli</p>
+        </div>
+      </aside>
+      <div className="min-w-0 lg:pl-[236px]">
+        <nav aria-label="Mobil ana menü" className="sticky top-0 z-20 flex gap-2 overflow-x-auto border-b border-slate-800 bg-[#0b1321]/95 p-2 shadow-lg backdrop-blur lg:hidden">
+          {navItems.map(({ id, label, Icon }) => (
+            <button key={id} type="button" aria-current={activeSection === id ? 'page' : undefined}
+              onClick={() => setActiveSection(id)}
+              className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${activeSection === id ? 'border-sky-400/60 bg-sky-500/15 text-sky-200' : 'border-slate-800 bg-[#101a2a] text-slate-300'}`}>
+              <Icon size={14} />{label}
+            </button>
+          ))}
+        </nav>
+      <div className="mx-auto max-w-[1500px] px-3 sm:px-5">
         <header className="sticky top-0 z-10 mb-5 flex min-h-[68px] items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-[#0b1321]/95 px-3 py-2.5 shadow-xl backdrop-blur sm:px-5">
           <div className="flex min-w-0 items-center gap-3"><div><p className="text-sm font-semibold tracking-wide text-slate-100">Genel Bakış</p><p className="mt-0.5 text-xs text-slate-500">{settings.company} · Stok yönetim paneli</p></div></div>
           <div className="flex shrink-0 items-center gap-3"><span role="status" className="max-w-[240px] text-right text-xs text-emerald-400">{message}</span><button className={buttonClass} onClick={() => { void supabase.auth.signOut() }}>Çıkış</button></div>
@@ -435,28 +482,26 @@ function StockApp() {
             <span className="ml-auto text-xs text-slate-500">Arçelik ürün kataloğu: {catalogCount.toLocaleString('tr-TR')} model</span>
             <input ref={fileRef} type="file" accept=".pdf,.xml,.xlsx,.xls,.csv" className="hidden" onChange={importFile} />
           </div>
-          <details className="mt-3 border-t border-slate-800 pt-3">
-            <summary className="cursor-pointer text-sm font-medium text-slate-300">Manuel ürün girişi / ürün kartı oluştur</summary>
-            <div className="pt-3">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-                <Field label="Ürün adı"><input className={inputClass} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ürün adı" /></Field>
-                <Field label="Stok kodu"><input className={inputClass} value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} onBlur={e => { void lookupCatalogCode(e.target.value) }} placeholder="Stok kodu" /></Field>
-                <Field label="Kategori"><input className={inputClass} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Kategori" /></Field>
-                <Field label="Depo / raf"><select className={inputClass} value={form.wh} onChange={e => setForm({ ...form, wh: e.target.value })}>{Array.from(new Set([...(settings.warehouses || []), form.wh])).map(w => <option key={w} value={w}>{w}</option>)}</select></Field>
-                <Field label="Stok"><input className={inputClass} type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: Number(e.target.value) })} /></Field>
-                <Field label="Alış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.cost} onChange={e => setForm({ ...form, cost: Number(e.target.value) })} /></Field>
-                <Field label="Satış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: Number(e.target.value) })} /></Field>
-                <Field label="Kritik stok"><input className={inputClass} type="number" min="0" value={form.min} onChange={e => setForm({ ...form, min: Number(e.target.value) })} /></Field>
-              </div>
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <Field label="Fatura / ürün açıklaması"><input className={inputClass} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Örn. 120 gün vadeli ürün" /></Field>
-                <Field label="Vade süresi"><select className={inputClass} value={form.termDays} onChange={e => setForm({ ...form, termDays: e.target.value })}><option value="">Vade yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></Field>
-              </div>
-              <div className="mt-3 flex justify-end">
-                <button onClick={addProduct} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Ürünü kaydet</button>
-              </div>
-            </div>
-          </details>
+
+        </section>
+
+        <section id="manual" className={(activeSection === 'manual' ? '' : 'hidden ') + "mb-4 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827] p-4"}>
+          <div className="mb-4 border-b border-slate-800 pb-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Plus size={20} className="text-sky-400"/>Manuel Ürün Ekle</h2><p className="mt-1 text-xs text-slate-500">Yeni ürün kartı oluşturun veya mevcut ürüne miktar ekleyin. Kayıtlar bulut veritabanına işlenir.</p></div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Field label="Ürün adı"><input className={inputClass} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ürün adı" /></Field>
+            <Field label="Malzeme / stok kodu"><input className={inputClass} value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} onBlur={e => { void lookupCatalogCode(e.target.value) }} placeholder="Örn. 7004740056" /></Field>
+            <Field label="Kategori"><input className={inputClass} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Kategori" /></Field>
+            <Field label="Depo / raf"><select className={inputClass} value={form.wh} onChange={e => setForm({ ...form, wh: e.target.value })}>{Array.from(new Set([...(settings.warehouses || []), form.wh])).map(w => <option key={w} value={w}>{w}</option>)}</select></Field>
+            <Field label="Eklenecek miktar"><input className={inputClass} type="number" min="0" value={form.stock} onChange={e => setForm({ ...form, stock: Number(e.target.value) })} /></Field>
+            <Field label="Geliş / alış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.cost} onChange={e => setForm({ ...form, cost: Number(e.target.value) })} /></Field>
+            <Field label="Satış ₺"><input className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: Number(e.target.value) })} /></Field>
+            <Field label="Kritik stok"><input className={inputClass} type="number" min="0" value={form.min} onChange={e => setForm({ ...form, min: Number(e.target.value) })} /></Field>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Fatura / ürün açıklaması"><input className={inputClass} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Örn. 120 gün vadeli ürün" /></Field>
+            <Field label="Vade süresi"><select className={inputClass} value={form.termDays} onChange={e => setForm({ ...form, termDays: e.target.value })}><option value="">Vade yok</option><option value="60">60 gün</option><option value="120">120 gün</option></select></Field>
+          </div>
+          <div className="mt-4 flex justify-end"><button onClick={addProduct} className="rounded-md bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">Ürünü kaydet / stoğa ekle</button></div>
         </section>
 
         {irs && activeSection === 'invoice' && <div className="mb-4 rounded-lg border border-indigo-500/60 bg-[#111319] p-3"><IrsaliyeReview irs={irs} setIrs={setIrs} rows={products} onApply={applyIrsaliye} /></div>}
@@ -467,7 +512,7 @@ function StockApp() {
           <label className="flex items-center gap-2 px-1 text-sm text-slate-300"><input type="checkbox" checked={criticalOnly} onChange={e => setCriticalOnly(e.target.checked)} className="h-4 w-4 accent-indigo-500" />Sadece kritik stok</label>
         </section>
 
-        <section id="products" className={(activeSection === 'products' ? '' : 'hidden ') + "scroll-mt-24 overflow-hidden rounded-xl border border-slate-800 bg-[#101827]"}><div className="border-b border-slate-800 px-4 py-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Package size={20} className="text-sky-400"/>Ürün Yönetimi</h2><p className="mt-1 text-xs text-slate-500">Ürünlerinizi arayın, kategorilere göre filtreleyin ve stok/fiyat bilgilerini yönetin.</p></div>
+        <section id="products" className={(activeSection === 'products' ? '' : 'hidden ') + "scroll-mt-24 overflow-hidden rounded-xl border border-slate-800 bg-[#101827]"}><div className="border-b border-slate-800 px-4 py-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Package size={20} className="text-sky-400"/>STOKTAKİ ÜRÜNLER</h2><p className="mt-1 text-xs text-slate-500">Ürünlerinizi arayın, kategorilere göre filtreleyin ve stok/fiyat bilgilerini yönetin.</p></div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-slate-800/90 text-xs text-slate-400"><tr>{['Ürün','Kod','Depo','Stok','Geliş / Alış','Satış','Birim kâr','Kâr marjı','Satılan','Toplam satış','İşlem'].map(h => <th key={h} className="border-b border-slate-700 px-3 py-2.5 font-medium">{h}</th>)}</tr></thead>
@@ -520,24 +565,23 @@ function StockApp() {
           </div>
         </section>
 
-        <details id="movements" open={activeSection === 'movements'} className={(activeSection === 'movements' ? '' : 'hidden ') + "mt-4 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827]"}>
-          <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Son stok hareketleri · {movements.length} kayıt</summary>
-          <div className="overflow-hidden border-t border-slate-800">
-            {movements.length === 0 ? <p className="p-4 text-sm text-slate-500">Henüz stok hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-800">{movements.slice(0, 8).map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><div><span className="text-slate-200">{m.name}</span><span className="ml-2 text-slate-500">{m.type}</span></div><div className="text-slate-400">{m.qty} adet · {m.date}</div></div>)}</div>}
-          </div>
-        </details>
-        <details id="due" open={activeSection === 'due'} className={(activeSection === 'due' ? '' : 'hidden ') + "mt-3 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827]"}>
-          <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Vadeli ürün ve ödeme takibi</summary>
-          <div className="p-3"><VadeTakip refreshKey={vadeRefresh} /></div>
-        </details>
+        <section id="movements" className={(activeSection === 'movements' ? '' : 'hidden ') + "mt-4 scroll-mt-24 overflow-hidden rounded-xl border border-slate-800 bg-[#101827]"}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3"><div><h2 className="flex items-center gap-2 text-lg font-semibold"><ArrowLeftRight size={19} className="text-sky-400"/>Stok Hareketleri</h2><p className="mt-1 text-xs text-slate-500">Son {movements.length} stok giriş, çıkış ve düzeltme kaydı</p></div><button type="button" className={buttonClass} onClick={() => { void refreshInventory().catch(error => note('Hareketler yenilenemedi: ' + error.message)) }}>Yenile</button></div>
+          {movements.length === 0 ? <p className="p-5 text-sm text-slate-500">Henüz stok hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-800">{movements.map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"><div className="min-w-0"><div className="truncate font-medium text-slate-200">{m.name}</div><div className="mt-1 text-xs text-slate-500">{m.type}</div></div><div className="text-right"><div className="font-semibold text-slate-200">{m.qty} adet</div><time className="text-xs text-slate-500">{m.date}</time></div></div>)}</div>}
+        </section>
+        <section id="due" className={(activeSection === 'due' ? '' : 'hidden ') + "mt-3 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827] p-3"}>
+          <div className="mb-2 border-b border-slate-800 pb-3"><h2 className="text-lg font-semibold">Vade Takibi</h2><p className="mt-1 text-xs text-slate-500">Vadeli ürün girişleri ve son ödeme tarihleri</p></div>
+          <VadeTakip refreshKey={vadeRefresh} />
+        </section>
       </div>
-    </>
+      </div>
+    </div>
   )
 }
 
 function ProductDetail({ product, money }: { product: Product; money: (n: number) => string }) {
  const [entries,setEntries]=useState<any[]>([]); const [loading,setLoading]=useState(true); const [error,setError]=useState('')
- useEffect(()=>{let active=true; async function load(){setLoading(true);setError('');let q=supabase.from('delivery_note_items').select('id,name,sku,qty,unit_cost,description,term_days,due_date,delivery_notes(supplier,note_no,note_date)'); if(product.sku) q=q.eq('sku',product.sku); else q=q.ilike('name',product.name); const {data,error}=await q.order('created_at',{ascending:false}).limit(50); if(!active)return; if(error)setError(error.message); else setEntries((data||[]).map((r:any)=>({...r,note:Array.isArray(r.delivery_notes)?r.delivery_notes[0]:r.delivery_notes})));setLoading(false)} void load(); return()=>{active=false}},[product.id,product.sku,product.name])
+ useEffect(()=>{let active=true; async function load(){setLoading(true);setError('');let q=supabase.from('delivery_note_items').select('id,name,sku,qty,unit_cost,description,term_days,due_date,delivery_notes(supplier,note_no,note_date)'); if(product.sku) q=q.eq('sku',product.sku); else q=q.ilike('name',product.name); const {data,error}=await q.order('due_date',{ascending:false,nullsFirst:false}).limit(50); if(!active)return; if(error)setError(error.message); else setEntries((data||[]).map((r:any)=>({...r,note:Array.isArray(r.delivery_notes)?r.delivery_notes[0]:r.delivery_notes})));setLoading(false)} void load(); return()=>{active=false}},[product.id,product.sku,product.name])
  const date=(v?:string|null)=>v?new Date(v+'T00:00:00').toLocaleDateString('tr-TR'):'—'
  return <div className="space-y-3"><div className="grid grid-cols-2 gap-3 md:grid-cols-4"><div><div className="text-xs text-slate-500">Ürün</div><div className="text-sm text-white">{product.name}</div></div><div><div className="text-xs text-slate-500">Stok kodu</div><div className="text-sm text-white">{product.sku||'—'}</div></div><div><div className="text-xs text-slate-500">Mevcut stok</div><div className="text-sm text-white">{product.stock} adet</div></div><div><div className="text-xs text-slate-500">Depo / raf</div><div className="text-sm text-white">{product.wh||'—'}</div></div></div><div className="grid grid-cols-2 gap-3 md:grid-cols-4"><div><div className="text-xs text-slate-500">Geliş / alış fiyatı</div><div className="text-sm text-white">{money(product.cost)}</div></div><div><div className="text-xs text-slate-500">Satış fiyatı</div><div className="text-sm text-white">{money(product.price)}</div></div><div><div className="text-xs text-slate-500">Birim kâr</div><div className="text-sm text-emerald-400">{money(product.price-product.cost)}</div></div><div><div className="text-xs text-slate-500">Kategori</div><div className="text-sm text-white">{product.category||'—'}</div></div></div><div className="border-t border-slate-700 pt-3"><h3 className="mb-2 text-sm font-semibold text-slate-200">Geliş ve vade geçmişi</h3>{loading?<p className="text-xs text-slate-500">Ürün giriş kayıtları yükleniyor…</p>:error?<p className="text-xs text-rose-300">Giriş kayıtları yüklenemedi: {error}</p>:entries.length===0?<p className="text-xs text-slate-500">Bu ürün için fatura / irsaliye giriş kaydı bulunamadı. Yeni girişler kaydedildiğinde geliş tarihi ve vade bilgileri burada listelenir.</p>:<div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead className="text-slate-500"><tr><th className="px-2 py-2">Geliş tarihi</th><th className="px-2 py-2">Fatura / irsaliye no</th><th className="px-2 py-2">Tedarikçi</th><th className="px-2 py-2">Gelen adet</th><th className="px-2 py-2">Geliş fiyatı</th><th className="px-2 py-2">Vade</th><th className="px-2 py-2">Son ödeme</th><th className="px-2 py-2">Açıklama</th></tr></thead><tbody>{entries.map((r:any)=><tr key={r.id} className="border-t border-slate-700"><td className="px-2 py-2">{date(r.note?.note_date)}</td><td className="px-2 py-2">{r.note?.note_no||'—'}</td><td className="px-2 py-2">{r.note?.supplier||'—'}</td><td className="px-2 py-2">{r.qty}</td><td className="px-2 py-2">{money(Number(r.unit_cost)||0)}</td><td className="px-2 py-2">{r.term_days?r.term_days+' gün':'Vadesiz'}</td><td className="px-2 py-2">{date(r.due_date)}</td><td className="px-2 py-2">{r.description||'—'}</td></tr>)}</tbody></table></div>}</div></div>
 }
