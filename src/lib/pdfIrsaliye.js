@@ -42,12 +42,12 @@ function classify(cells) {
     const t = c.text.toLowerCase()
     let role = null
     if (t.includes('miktar')) role = 'qty'
+    else if (/malzeme\\s*(numaras[ıi]|no)|stok\\s*(kodu|no)|ürün\\s*kodu|urun\\s*kodu|product\\s*code/.test(t) || t.includes('kod')) role = 'sku'
     else if (t.includes('birim fiyat') || t === 'fiyat') role = 'cost'
-    else if (t.includes('kod')) role = 'sku'
     else if (t.includes('tutar') || t.includes('iskonto') || t.includes('kdv') || t.includes('vergi')) role = 'amt'
     else if (/s[ıi]ra/.test(t)) role = 'idx'
     else if (/(açıklama|aciklama)/.test(t)) role = 'description'
-    else if (/(mal|hizmet|ürün|urun)/.test(t)) role = 'name'
+    else if (/malzeme\\s*tan[ıi]m[ıi]|(mal|hizmet|ürün|urun)/.test(t)) role = 'name'
     cols.push({ ...c, role, mid: c.x + c.w / 2 })
   }
   return cols
@@ -70,6 +70,85 @@ function colOf(cols, it) {
 }
 
 const STOP = /^(toplam|genel toplam|mal hizmet toplam|vergi|ödenecek|odenecek|yalnız|yalniz|not\s*:|iskonto)/i
+
+function documentMeta(text, supplier = '') {
+  let noteNo = (text.match(/\\b[A-Z0-9]{3}20\\d{2}\\d{9}\\b/) || [])[0] || ''
+  if (!noteNo) noteNo = ((text.match(/(?:irsaliye|fatura|belge)\\s*(?:no|numarası)\\s*[:：]?\\s*([A-Za-z0-9\\-/]{4,24})/i) || [])[1]) || ''
+  const dm = text.match(/(?:tarih[iı]?|düzenleme tarihi|sevk tarihi)\\s*[:：]?\\s*(\\d{2})[./-](\\d{2})[./-](\\d{4})/i) || text.match(/(\\d{2})[./-](\\d{2})[./-](20\\d{2})/)
+  return { noteNo, date: dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : '', supplier }
+}
+
+// Arçelik e-İrsaliye gibi malzeme numarası / tanımı / miktar sütunlu tabloları
+// metin koordinatlarından okur. Satırdaki 8-14 haneli malzeme numarası SKU kabul edilir.
+function parseMaterialRows(pages, rawOverride = '') {
+  const pageLines = pages.map(page => toLines(page))
+  const allLines = pageLines.flat()
+  const text = rawOverride || allLines.map(line => line.text).join('\\n')
+  const headerIndex = allLines.findIndex(line =>
+    /miktar/i.test(line.text) && /malzeme|ürün|urun/i.test(line.text)
+  )
+  const supplierLine = allLines.slice(0, headerIndex >= 0 ? headerIndex : allLines.length)
+    .find(line => /(A\\.?\\s?Ş\\.?|LTD|ŞTİ|STİ|SAN\\.|TİC\\.|TIC\\.|LİMİTED|LIMITED|ANONİM)/i.test(line.text))
+  const supplier = supplierLine
+    ? supplierLine.items.map(item => item.str).join(' ').replace(/\\s+/g, ' ').trim()
+    : ''
+  const header = headerIndex >= 0 ? classify(headerCells(allLines[headerIndex])) : []
+  const qtyColumn = header.find(column => column.role === 'qty')
+  const skuColumn = header.find(column => column.role === 'sku')
+  const items = []
+  let lastItem = null
+
+  const bodyLines = headerIndex >= 0 ? allLines.slice(headerIndex + 1) : allLines
+  for (const line of bodyLines) {
+    if (STOP.test(line.text.trim())) break
+    const codeItem = line.items.find(item => /^\\d{8,14}$/.test(item.str.trim()))
+    if (codeItem) {
+      const numericItems = line.items.filter(item =>
+        item !== codeItem && /^\\d{1,6}(?:[,.]\\d+)?$/.test(item.str.trim())
+      )
+      let qtyItem = qtyColumn
+        ? numericItems.filter(item => item.x >= qtyColumn.x - 25).sort((a, b) => b.x - a.x)[0]
+        : numericItems.sort((a, b) => b.x - a.x)[0]
+      if (!qtyItem && numericItems.length) qtyItem = numericItems[numericItems.length - 1]
+      const qty = qtyItem ? Math.max(0, Math.round(num(qtyItem.str))) : 0
+      if (qty <= 0) continue
+
+      const nameParts = line.items
+        .filter(item => item !== codeItem && item !== qtyItem &&
+          item.x > codeItem.x + codeItem.w - 1 &&
+          (!qtyItem || item.x < qtyItem.x))
+        .sort((a, b) => a.x - b.x)
+        .map(item => item.str.trim())
+        .filter(Boolean)
+      const name = nameParts.join(' ').replace(/\\s+/g, ' ').trim()
+      if (!name) continue
+      const termMatch = name.match(/\\b(\\d{1,4})\\s*(?:gün|gun)\\s*(?:vadeli|vade)?\\b/i)
+      const cleanName = name.replace(/\\b\\d{1,4}\\s*(?:gün|gun)\\s*(?:vadeli|vade)?\\b/ig, '').trim() || name
+      lastItem = {
+        name: cleanName, sku: codeItem.str.trim(), description: name,
+        term_days: termMatch ? Number(termMatch[1]) : null,
+        qty, cost: 0, price: 0, line_total: 0
+      }
+      items.push(lastItem)
+      continue
+    }
+
+    // Uzun ürün tanımları bir sonraki PDF metin satırına taşmışsa aynı satıra ekle.
+    if (lastItem && qtyColumn) {
+      const continuation = line.items
+        .filter(item => item.x > (skuColumn?.x || 0) && item.x < qtyColumn.x && !/^\\d{8,14}$/.test(item.str.trim()))
+        .map(item => item.str.trim()).filter(Boolean).join(' ')
+      if (continuation && items.length && Math.abs(line.y - (lastItem._y || line.y)) <= 14) {
+        lastItem.name = (lastItem.name + ' ' + continuation).trim()
+        lastItem.description = lastItem.name
+      }
+    }
+    if (lastItem) lastItem._y = line.y
+  }
+
+  for (const item of items) delete item._y
+  return items.length ? { meta: documentMeta(text, supplier), items, raw: text, tableUsed: true } : null
+}
 
 export function parseItems(pages) {
   const all = []
@@ -203,6 +282,7 @@ export async function readPdfIrsaliye(file, onProgress = () => {}) {
   })
   try {
     const ocrPages = []
+    const ocrWordPages = []
     for (let i = 0; i < pageObjects.length; i++) {
       const page = pageObjects[i]
       const viewport = page.getViewport({ scale: 2 })
@@ -213,6 +293,9 @@ export async function readPdfIrsaliye(file, onProgress = () => {}) {
       await page.render({ canvasContext: context, viewport }).promise
       const result = await ocrWorker.recognize(canvas)
       ocrPages.push(result.data.text || '')
+      ocrWordPages.push((result.data.words || []).filter(word => word.text && (word.confidence == null || word.confidence >= 35)).map(word => ({
+        str: word.text, x: word.bbox.x0, y: -word.bbox.y0, w: word.bbox.x1 - word.bbox.x0
+      })))
       onProgress('Sayfa ' + (i + 1) + '/' + pageObjects.length + ' OCR tamamlandı')
     }
     const result = parseOcrText(ocrPages.join('\n'))
