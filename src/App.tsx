@@ -514,7 +514,6 @@ function StockApp() {
           <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Son stok hareketleri · {movements.length} kayıt</summary>
           <div className="overflow-hidden border-t border-slate-800">
             {movements.length === 0 ? <p className="p-4 text-sm text-slate-500">Henüz stok hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-800">{movements.slice(0, 8).map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><div><span className="text-slate-200">{m.name}</span><span className="ml-2 text-slate-500">{m.type}</span></div><div className="text-slate-400">{m.qty} adet · {m.date}</div></div>)}</div>}
-          </div>
         </details>
         <details id="due" open={activeSection === 'due'} className={(activeSection === 'due' ? '' : 'hidden ') + "mt-3 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827]"}>
           <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Vadeli ürün ve ödeme takibi</summary>
