@@ -35,7 +35,7 @@ export default function IrsaliyeReview({ irs, setIrs, rows, onApply }) {
             <td><input className={inp + ' w-24'} type="number" min="0" step="0.01" value={it.cost} onChange={(e) => setItem(i, 'cost', parseFloat(e.target.value) || 0)} /></td>
             <td><input className={inp + ' w-24'} type="number" min="0" step="0.01" value={it.price ?? m?.price ?? 0} onChange={(e) => setItem(i, 'price', parseFloat(e.target.value) || 0)} /></td>
             <td className="px-2 font-medium text-emerald-600">{(Number(it.price ?? m?.price ?? 0) - Number(it.cost || 0)).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}</td>
-            <td className="px-2">{it.matched_existing || m ? <span className="text-emerald-600">Mevcut ürün: {m?.stock ?? '—'} → {Number(m?.stock || 0) + Number(it.qty || 0)}</span> : 'Yeni ürün olarak eklenecek'}</td>
+            <td className="px-2">{m ? <span className="text-emerald-600">Mevcut ürün: {m?.stock ?? '—'} → {Number(m?.stock || 0) + Number(it.qty || 0)}</span> : 'Yeni ürün olarak eklenecek'}</td>
             <td><button className={btn} onClick={() => setIrs({ ...irs, items: irs.items.filter((_, j) => j !== i) })}>Çıkar</button></td>
           </tr>)
         })}</tbody></table></div>
