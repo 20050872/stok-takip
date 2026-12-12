@@ -398,7 +398,7 @@ function StockApp() {
 
 
 
-        <section id="dashboard" className={(activeSection === 'dashboard' ? '' : 'hidden ') + "scroll-mt-24 relative mb-6 overflow-hidden rounded-2xl border border-blue-400/20 bg-gradient-to-r from-[#101d34] via-[#0d1b32] to-[#080f1c] px-6 py-8 shadow-[0_15px_50px_rgba(0,92,220,.12)] sm:px-8"><div className="absolute -right-4 -top-16 hidden text-[230px] font-black italic text-blue-400/10 lg:block">V</div><p className="mb-2 text-xs font-semibold tracking-[.25em] text-blue-300">VEKTÖR STOCK · YÖNETİM PANELİ</p><h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Hoş Geldiniz,</h1><p className="mt-2 text-sm text-slate-300 sm:text-base">Stok takibiniz için her şey hazır. İşlemlerinize başlayabilirsiniz.</p></section>
+        <section id="dashboard" className={(activeSection === 'dashboard' ? '' : 'hidden ') + "scroll-mt-24 relative mb-6 overflow-hidden rounded-2xl border border-blue-400/20 bg-gradient-to-r from-[#101d34] via-[#0d1b32] to-[#080f1c] px-6 py-8 shadow-[0_15px_50px_rgba(0,92,220,.12)] sm:px-8"}><div className="absolute -right-4 -top-16 hidden text-[230px] font-black italic text-blue-400/10 lg:block">V</div><p className="mb-2 text-xs font-semibold tracking-[.25em] text-blue-300">VEKTÖR STOCK · YÖNETİM PANELİ</p><h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Hoş Geldiniz,</h1><p className="mt-2 text-sm text-slate-300 sm:text-base">Stok takibiniz için her şey hazır. İşlemlerinize başlayabilirsiniz.</p></section>
         <section className={(activeSection === 'dashboard' ? '' : 'hidden ') + "mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4"}>
           {[{label:"Toplam Ürün",value:products.length,Icon:Package,color:"blue"},{label:"Toplam Kategori",value:categories.length,Icon:Boxes,color:"violet"},{label:"Toplam Stok",value:summary.stock.toLocaleString("tr-TR"),Icon:Database,color:"emerald"},{label:"Kritik Stok",value:summary.critical,Icon:AlertTriangle,color:"amber"}].map(({label,value,Icon,color})=><div key={label} className={`rounded-2xl border p-4 sm:p-5 ${color==="blue"?"border-blue-400/20 bg-gradient-to-br from-blue-500/15 to-[#111b2d]":color==="violet"?"border-violet-400/20 bg-gradient-to-br from-violet-500/15 to-[#17152a]":color==="emerald"?"border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 to-[#10201f]":"border-amber-400/20 bg-gradient-to-br from-amber-500/10 to-[#211b1b]"}`}><div className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-slate-950/30 text-sky-300"><Icon size={24}/></div><div className="text-3xl font-bold text-white">{value}</div><div className="mt-1 text-sm text-slate-200">{label}</div><div className="mt-1 text-xs text-slate-500">Güncel veri tabanı kaydı</div></div>)}
         </section>
@@ -417,7 +417,7 @@ function StockApp() {
           </div>
         </details>
 
-        <section id="invoice" className={(activeSection === 'invoice' ? '' : 'hidden ') + "mb-4 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827] p-3"><div className="mb-3 border-b border-slate-800 pb-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><FileText size={20} className="text-sky-400"/>Fatura İşlemleri</h2><p className="mt-1 text-xs text-slate-500">PDF, XML ve Excel dosyalarını yükleyin; ürünleri kontrol edip stoğa aktarın.</p></div>
+        <section id="invoice" className={(activeSection === 'invoice' ? '' : 'hidden ') + "mb-4 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827] p-3"}><div className="mb-3 border-b border-slate-800 pb-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><FileText size={20} className="text-sky-400"/>Fatura İşlemleri</h2><p className="mt-1 text-xs text-slate-500">PDF, XML ve Excel dosyalarını yükleyin; ürünleri kontrol edip stoğa aktarın.</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => fileRef.current?.click()} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Fatura / irsaliye yükle (PDF / XML / Excel)</button>
             <button onClick={syncArcelikCatalog} disabled={catalogSyncing} className={buttonClass}>{catalogSyncing ? 'Katalog taranıyor…' : 'Arçelik kataloğunu güncelle'}</button>
@@ -457,7 +457,7 @@ function StockApp() {
           <label className="flex items-center gap-2 px-1 text-sm text-slate-300"><input type="checkbox" checked={criticalOnly} onChange={e => setCriticalOnly(e.target.checked)} className="h-4 w-4 accent-indigo-500" />Sadece kritik stok</label>
         </section>
 
-        <section id="products" className={(activeSection === 'products' ? '' : 'hidden ') + "scroll-mt-24 overflow-hidden rounded-xl border border-slate-800 bg-[#101827]"><div className="border-b border-slate-800 px-4 py-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Package size={20} className="text-sky-400"/>Ürün Yönetimi</h2><p className="mt-1 text-xs text-slate-500">Ürünlerinizi arayın, kategorilere göre filtreleyin ve stok/fiyat bilgilerini yönetin.</p></div>
+        <section id="products" className={(activeSection === 'products' ? '' : 'hidden ') + "scroll-mt-24 overflow-hidden rounded-xl border border-slate-800 bg-[#101827]"}><div className="border-b border-slate-800 px-4 py-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Package size={20} className="text-sky-400"/>Ürün Yönetimi</h2><p className="mt-1 text-xs text-slate-500">Ürünlerinizi arayın, kategorilere göre filtreleyin ve stok/fiyat bilgilerini yönetin.</p></div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-slate-800/90 text-xs text-slate-400"><tr>{['Ürün','Kod','Depo','Stok','Geliş / Alış','Satış','Birim kâr','Kâr marjı','Satılan','Toplam satış','İşlem'].map(h => <th key={h} className="border-b border-slate-700 px-3 py-2.5 font-medium">{h}</th>)}</tr></thead>
@@ -510,13 +510,13 @@ function StockApp() {
           </div>
         </section>
 
-        <details id="movements" open={activeSection === 'movements'} className={(activeSection === 'movements' ? '' : 'hidden ') + "mt-4 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827]">
+        <details id="movements" open={activeSection === 'movements'} className={(activeSection === 'movements' ? '' : 'hidden ') + "mt-4 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827]"}>
           <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Son stok hareketleri · {movements.length} kayıt</summary>
           <div className="overflow-hidden border-t border-slate-800">
             {movements.length === 0 ? <p className="p-4 text-sm text-slate-500">Henüz stok hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-800">{movements.slice(0, 8).map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><div><span className="text-slate-200">{m.name}</span><span className="ml-2 text-slate-500">{m.type}</span></div><div className="text-slate-400">{m.qty} adet · {m.date}</div></div>)}</div>}
           </div>
         </details>
-        <details id="due" open={activeSection === 'due'} className={(activeSection === 'due' ? '' : 'hidden ') + "mt-3 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827]">
+        <details id="due" open={activeSection === 'due'} className={(activeSection === 'due' ? '' : 'hidden ') + "mt-3 scroll-mt-24 rounded-xl border border-slate-800 bg-[#101827]"}>
           <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-300">Vadeli ürün ve ödeme takibi</summary>
           <div className="p-3"><VadeTakip refreshKey={vadeRefresh} /></div>
         </details>
