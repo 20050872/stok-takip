@@ -521,7 +521,7 @@ function StockApp() {
           <div className="p-3"><VadeTakip refreshKey={vadeRefresh} /></div>
         </details>
       </div>
-    </main></div>
+    </div>
     </>
   )
 }
