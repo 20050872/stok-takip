@@ -127,7 +127,7 @@ function parseMaterialRows(pages, rawOverride = '') {
       lastItem = {
         name: cleanName, sku: codeItem.str.trim(), description: name,
         term_days: termMatch ? Number(termMatch[1]) : null,
-        qty, cost: 0, price: 0, line_total: 0
+        qty, cost: 0, price: 0, line_total: 0, _y: line.y
       }
       items.push(lastItem)
       continue
@@ -221,12 +221,34 @@ export function parseItems(pages) {
   return { meta: { noteNo, date, supplier }, items: all, raw: text }
 }
 
-function parseOcrText(raw) {
+function parseOcrText(raw, ocrWords = []) {
+  const structured = ocrWords.length ? parseMaterialRows([ocrWords], raw) : null
+  if (structured) return { ...structured, ocrUsed: true }
   const lines = raw.split(/\r?\n/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const all = []
   const codeRe = /\b\d{4,6}[-\s]+[A-Z]{1,5}(?:[-\s]+[A-Z0-9]{1,4})?\b/i
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
+    const materialCode = line.match(/\\b(\\d{8,14})\\b/)
+    if (materialCode) {
+      const qtyMatch = line.match(/\\b(\\d{1,5}(?:[.,]\\d+)?)\\s*(?:adet|ad\\.?|pcs)\\b/i)
+      const fallbackQty = !qtyMatch ? (line.match(/\\b(\\d{1,5}[.,]\\d+)\\s*$/) || [])[1] : null
+      const qtyText = qtyMatch?.[1] || fallbackQty
+      const qty = qtyText ? Math.max(0, Math.round(num(qtyText))) : 0
+      if (qty > 0) {
+        const name = line
+          .replace(/^\\s*\\d{1,3}\\s+/, '')
+          .replace(materialCode[0], '')
+          .replace(qtyMatch?.[0] || fallbackQty || '', '')
+          .replace(/\\b(?:adet|ad\\.?|pcs)\\b/ig, '')
+          .replace(/\\s+/g, ' ').trim()
+        if (name) {
+          const term = name.match(/\\b(\\d{1,4})\\s*(?:gün|gun)\\s*(?:vadeli|vade)?\\b/i)
+          all.push({ name, sku: materialCode[1], description: name, term_days: term ? Number(term[1]) : null, qty, cost: 0, price: 0, line_total: 0, ocr: true })
+          continue
+        }
+      }
+    }
     const cm = line.match(codeRe)
     if (!cm) continue
     const code = cm[0].replace(/[-_]+/g, ' ').toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim()
