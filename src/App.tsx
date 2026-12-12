@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 // @ts-ignore - JavaScript modülü
 import IrsaliyeReview from './IrsaliyeReview.jsx'
@@ -461,7 +461,8 @@ function StockApp() {
                   </tr>
                 ) : (
                   filtered.map((p) => (
-                    <tr key={p.id} className="border-b border-slate-800 last:border-0 hover:bg-slate-800/30">
+                    <Fragment key={p.id}>
+                    <tr className="border-b border-slate-800 last:border-0 hover:bg-slate-800/30">
                       <td className="px-3 py-2.5">
                         {p.name}
                         {Number(p.stock) <= Number(p.min) && <span className="ml-2 rounded bg-rose-500/15 px-1.5 py-0.5 text-xs text-rose-300">Kritik</span>}
@@ -494,6 +495,7 @@ function StockApp() {
                       </td>
                     </tr>
                     {expandedProductId === p.id && <tr className="border-b border-slate-800 bg-slate-900/60"><td colSpan={11} className="p-4"><ProductDetail product={p} money={money} /></td></tr>}
+                    </Fragment>
                   ))
                 )}
               </tbody>
