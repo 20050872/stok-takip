@@ -301,7 +301,7 @@ function StockApp() {
             product_id: existing?.id || it.product_id || null,
             name: existing?.name || (match ? match.product_name : it.name),
             category: existing?.category || match?.category || it.category || '',
-            price: Number(match?.sale_price || match?.list_price || it.price || 0),
+            price: Number(match?.sale_price || match?.list_price || existing?.price || it.price || 0),
             catalog_matched: Boolean(match),
             catalog_url: match?.product_url || null,
             matched_existing: Boolean(existing)
